@@ -11,7 +11,9 @@
 
 ## 当前状态
 
-已初始化 Android 工程、中文说明首页、静态检查和 Widget 测试。数据库、NFC、同步和蓝牙尚未实现。详细任务与验收标准见 [开发计划](docs/development-plan.md)，环境检查结果见 [初始化验证](docs/initial-validation.md)。
+已提供“家、仓库、物品、设置”四个菜单：主页显示家庭名称和累计出入库次数；仓库、物品可新增、编辑和删除；设置页可编辑家庭名称。当前为 GUI 预览，表单数据仅存于内存，重启后清空；出入库登记尚未接入，统计显示 0。
+
+数据库、NFC、同步和蓝牙尚未实现。详细任务与验收标准见 [开发计划](docs/development-plan.md)，初始环境检查结果见 [初始化验证](docs/initial-validation.md)。
 
 ## 开发
 
@@ -35,7 +37,10 @@ flutter build apk --debug
 lib/
   main.dart                         # 启动入口
   app.dart                          # 应用与主题
-  features/inventory/presentation/  # 库存首页
+  presentation/                    # 四菜单外壳与预览状态
+  features/inventory/presentation/  # 家与累计统计
+  features/catalog/presentation/    # 仓库和物品管理表单
+  features/settings/presentation/   # 设置页面
 test/                               # 自动化测试
 docs/                               # 开发计划与验证记录
 android/                            # Android 宿主

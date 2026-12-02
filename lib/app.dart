@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'features/inventory/presentation/inventory_home_page.dart';
+import 'presentation/app_shell.dart';
 
 class HomeInventoryApp extends StatelessWidget {
   const HomeInventoryApp({super.key});
@@ -13,7 +13,7 @@ class HomeInventoryApp extends StatelessWidget {
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal),
         useMaterial3: true,
       ),
-      home: const InventoryHomePage(),
+      home: const AppShell(),
     );
   }
 }
