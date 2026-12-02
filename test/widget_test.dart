@@ -19,12 +19,13 @@ Future<void> saveEntry(
 }
 
 void main() {
-  testWidgets('四菜单切换、主页累计统计和家庭名称同步', (tester) async {
+  testWidgets('四菜单切换、主页在库与出库统计和家庭名称同步', (tester) async {
     await tester.pumpWidget(const HomeInventoryApp());
     expect(find.text('出库数'), findsOneWidget);
-    expect(find.text('入库数'), findsOneWidget);
+    expect(find.text('在库数'), findsOneWidget);
+    expect(find.text('入库数'), findsNothing);
     expect(find.text('0'), findsNWidgets(2));
-    expect(find.textContaining('累计出入库次数'), findsOneWidget);
+    expect(find.textContaining('当前在库物品数'), findsOneWidget);
 
     await selectMenu(tester, '设置');
     await tester.tap(find.text('家庭名称'));
