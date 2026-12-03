@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
 import 'presentation/app_shell.dart';
+import 'data/inventory_repository.dart';
 
 class HomeInventoryApp extends StatelessWidget {
-  const HomeInventoryApp({super.key});
+  const HomeInventoryApp({super.key, this.repository});
+  final InventoryRepository? repository;
 
   @override
   Widget build(BuildContext context) {
@@ -13,7 +15,7 @@ class HomeInventoryApp extends StatelessWidget {
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal),
         useMaterial3: true,
       ),
-      home: const AppShell(),
+      home: AppShell(repository: repository),
     );
   }
 }

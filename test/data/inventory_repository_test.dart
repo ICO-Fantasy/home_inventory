@@ -1,0 +1,146 @@
+import 'dart:io';
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:home_inventory/data/local/app_database.dart';
+import 'package:home_inventory/data/inventory_repository.dart';
+import 'package:home_inventory/data/demo_inventory.dart';
+import 'package:home_inventory/features/catalog/domain/catalog_models.dart';
+
+void main() {
+  late AppDatabase database;
+  late InventoryRepository repository;
+  setUp(() async {
+    database = AppDatabase(executor: NativeDatabase.memory());
+    repository = InventoryRepository(database);
+    await repository.initialize();
+  });
+  tearDown(() => database.close());
+
+  test(
+    'demo filters combine category, type, warehouse and OR within each attribute',
+    () async {
+      await addDemoInventory(repository);
+      final data = await repository.load();
+      expect(data.items, hasLength(7));
+      String option(String name) => data.attributes
+          .expand((a) => a.options)
+          .singleWhere((o) => o.name == name)
+          .id;
+      final season = data.attributes.singleWhere((a) => a.name == '适用季节');
+      final texture = data.attributes.singleWhere((a) => a.name == '触感');
+      final matches = await repository.filterItems(
+        ItemFilter(
+          categoryId: data.categories.singleWhere((c) => c.name == '床上用品').id,
+          typeId: data.types.singleWhere((t) => t.name == '被套').id,
+          warehouseId: data.warehouses.singleWhere((w) => w.name == '卧室衣柜').id,
+          options: {
+            season.id: {option('夏'), option('冬')},
+            texture.id: {option('毛茸茸')},
+          },
+        ),
+      );
+      expect(matches, [data.items.singleWhere((i) => i.name == '冬季绒面被套').id]);
+      expect(
+        await repository.filterItems(
+          ItemFilter(
+            options: {
+              season.id: {option('夏')},
+              texture.id: {option('毛茸茸')},
+            },
+          ),
+        ),
+        isEmpty,
+      );
+      expect(await repository.filterItems(const ItemFilter()), hasLength(7));
+      await expectLater(addDemoInventory(repository), throwsStateError);
+      expect((await repository.load()).items, hasLength(7));
+    },
+  );
+
+  test(
+    'edits preserve identity and soft deletion removes items from queries',
+    () async {
+      await repository.save(const CatalogEntry(name: '初始物品'), isItem: true);
+      final item = (await repository.load()).items.single;
+      await repository.save(
+        CatalogEntry(id: item.id, name: '修改后', tag: 'tag-1'),
+        isItem: true,
+      );
+      expect((await repository.load()).items.single.name, '修改后');
+      await expectLater(
+        repository.save(
+          const CatalogEntry(name: '仓库', tag: 'tag-1'),
+          isItem: false,
+        ),
+        throwsStateError,
+      );
+      await repository.delete(item.id!, isItem: true);
+      expect((await repository.load()).items, isEmpty);
+      expect(await repository.filterItems(const ItemFilter()), isEmpty);
+    },
+  );
+
+  test(
+    'rejects occupied warehouse deletion and invalid attributes without partial writes',
+    () async {
+      await addDemoInventory(repository);
+      final data = await repository.load();
+      await expectLater(
+        repository.delete(data.warehouses.first.id!, isItem: false),
+        throwsStateError,
+      );
+      final rice = data.types.singleWhere((type) => type.name == '大米');
+      await expectLater(
+        repository.save(
+          CatalogEntry(
+            name: '非法属性',
+            typeId: rice.id,
+            optionIds: {data.attributes.first.options.first.id},
+          ),
+          isItem: true,
+        ),
+        throwsStateError,
+      );
+      expect((await repository.load()).items, hasLength(7));
+      expect((await repository.load()).warehouses, hasLength(2));
+    },
+  );
+
+  test(
+    'file database retains family identity, settings and catalog after restart',
+    () async {
+      await database.close();
+      final directory = await Directory.systemTemp.createTemp(
+        'inventory_repository_',
+      );
+      addTearDown(() => directory.delete(recursive: true));
+      final file = File('${directory.path}/inventory.sqlite');
+      final first = AppDatabase(executor: NativeDatabase(file));
+      final writer = InventoryRepository(first);
+      late String homeId;
+      try {
+        await writer.initialize();
+        homeId = writer.homeId;
+        await writer.renameHome('测试家庭');
+        await addDemoInventory(writer);
+      } finally {
+        await first.close();
+      }
+      final second = AppDatabase(executor: NativeDatabase(file));
+      try {
+        final reader = InventoryRepository(second);
+        await reader.initialize();
+        final data = await reader.load();
+        expect(reader.homeId, homeId);
+        expect(data.homeName, '测试家庭');
+        expect(data.items, hasLength(7));
+        expect(
+          data.items.singleWhere((item) => item.name == '冬季绒面被套').optionIds,
+          hasLength(4),
+        );
+      } finally {
+        await second.close();
+      }
+    },
+  );
+}

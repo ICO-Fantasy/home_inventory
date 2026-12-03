@@ -1,0 +1,120 @@
+-- IDs are UUID strings supplied by the repository. Times are UTC Unix millis.
+CREATE TABLE local_settings (
+  "key" TEXT NOT NULL PRIMARY KEY,
+  value TEXT NOT NULL
+);
+
+CREATE TABLE warehouses (
+  id TEXT NOT NULL PRIMARY KEY,
+  home_id TEXT NOT NULL,
+  name TEXT NOT NULL CHECK (length(trim(name)) > 0),
+  description TEXT,
+  nfc_tag_id TEXT CHECK (nfc_tag_id IS NULL OR length(trim(nfc_tag_id)) > 0),
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  deleted_at INTEGER,
+  UNIQUE (home_id, id),
+  UNIQUE (home_id, nfc_tag_id)
+);
+
+CREATE TABLE categories (
+  id TEXT NOT NULL PRIMARY KEY,
+  home_id TEXT NOT NULL,
+  name TEXT NOT NULL CHECK (length(trim(name)) > 0),
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  deleted_at INTEGER,
+  UNIQUE (home_id, id)
+);
+
+CREATE TABLE item_types (
+  id TEXT NOT NULL PRIMARY KEY,
+  home_id TEXT NOT NULL,
+  category_id TEXT NOT NULL,
+  name TEXT NOT NULL CHECK (length(trim(name)) > 0),
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  deleted_at INTEGER,
+  UNIQUE (home_id, id),
+  FOREIGN KEY (home_id, category_id) REFERENCES categories (home_id, id)
+);
+
+CREATE TABLE items (
+  id TEXT NOT NULL PRIMARY KEY,
+  home_id TEXT NOT NULL,
+  name TEXT NOT NULL CHECK (length(trim(name)) > 0),
+  description TEXT,
+  nfc_tag_id TEXT CHECK (nfc_tag_id IS NULL OR length(trim(nfc_tag_id)) > 0),
+  warehouse_id TEXT,
+  type_id TEXT,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  deleted_at INTEGER,
+  UNIQUE (home_id, id),
+  UNIQUE (home_id, nfc_tag_id),
+  FOREIGN KEY (home_id, warehouse_id) REFERENCES warehouses (home_id, id),
+  FOREIGN KEY (home_id, type_id) REFERENCES item_types (home_id, id)
+);
+
+CREATE TABLE attribute_definitions (
+  id TEXT NOT NULL PRIMARY KEY,
+  home_id TEXT NOT NULL,
+  name TEXT NOT NULL CHECK (length(trim(name)) > 0),
+  selection_mode TEXT NOT NULL CHECK (selection_mode IN ('single', 'multiple')),
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  deleted_at INTEGER,
+  UNIQUE (home_id, id)
+);
+
+CREATE TABLE attribute_options (
+  id TEXT NOT NULL PRIMARY KEY,
+  home_id TEXT NOT NULL,
+  attribute_id TEXT NOT NULL,
+  value TEXT NOT NULL CHECK (length(trim(value)) > 0),
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  deleted_at INTEGER,
+  UNIQUE (home_id, attribute_id, id),
+  UNIQUE (attribute_id, value),
+  FOREIGN KEY (home_id, attribute_id) REFERENCES attribute_definitions (home_id, id)
+);
+
+CREATE TABLE type_attributes (
+  home_id TEXT NOT NULL,
+  type_id TEXT NOT NULL,
+  attribute_id TEXT NOT NULL,
+  PRIMARY KEY (type_id, attribute_id),
+  FOREIGN KEY (home_id, type_id) REFERENCES item_types (home_id, id),
+  FOREIGN KEY (home_id, attribute_id) REFERENCES attribute_definitions (home_id, id)
+);
+
+CREATE TABLE item_attribute_values (
+  home_id TEXT NOT NULL,
+  item_id TEXT NOT NULL,
+  attribute_id TEXT NOT NULL,
+  option_id TEXT NOT NULL,
+  PRIMARY KEY (item_id, attribute_id, option_id),
+  FOREIGN KEY (home_id, item_id) REFERENCES items (home_id, id),
+  FOREIGN KEY (home_id, attribute_id, option_id)
+    REFERENCES attribute_options (home_id, attribute_id, id)
+);
+
+CREATE INDEX items_warehouse ON items (home_id, warehouse_id);
+CREATE INDEX items_type ON items (home_id, type_id);
+CREATE INDEX item_values_filter ON item_attribute_values (home_id, attribute_id, option_id);
+
+CREATE TABLE catalog_images (
+  id TEXT NOT NULL PRIMARY KEY,
+  home_id TEXT NOT NULL,
+  item_id TEXT,
+  warehouse_id TEXT,
+  position INTEGER NOT NULL CHECK (position >= 0),
+  bytes BLOB NOT NULL CHECK (length(bytes) > 0),
+  CHECK ((item_id IS NOT NULL AND warehouse_id IS NULL)
+      OR (item_id IS NULL AND warehouse_id IS NOT NULL)),
+  UNIQUE (item_id, position),
+  UNIQUE (warehouse_id, position),
+  FOREIGN KEY (home_id, item_id) REFERENCES items (home_id, id),
+  FOREIGN KEY (home_id, warehouse_id) REFERENCES warehouses (home_id, id)
+);

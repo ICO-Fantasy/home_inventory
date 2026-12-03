@@ -1,3 +1,7 @@
+import 'package:drift/native.dart';
+import 'package:home_inventory/data/local/app_database.dart';
+import 'package:home_inventory/data/inventory_repository.dart';
+import 'package:home_inventory/data/demo_inventory.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:home_inventory/app.dart';
@@ -19,13 +23,52 @@ Future<void> saveEntry(
 }
 
 void main() {
+  testWidgets('数据库样例可按季节和触感组合筛选并清除条件', (tester) async {
+    tester.view.physicalSize = const Size(800, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final database = AppDatabase(executor: NativeDatabase.memory());
+    addTearDown(database.close);
+    final repository = InventoryRepository(database);
+    await repository.initialize();
+    await addDemoInventory(repository);
+    await tester.pumpWidget(HomeInventoryApp(repository: repository));
+    await tester.pumpAndSettle();
+    await selectMenu(tester, '物品');
+    expect(find.text('共 7 个物品'), findsOneWidget);
+    await tester.tap(find.text('筛选物品'));
+    await tester.pumpAndSettle();
+    for (final label in ['冬', '毛茸茸']) {
+      final chip = find.widgetWithText(FilterChip, label);
+      await tester.ensureVisible(chip);
+      await tester.tap(chip);
+      await tester.pumpAndSettle();
+    }
+    await tester.ensureVisible(find.text('筛选物品'));
+    await tester.tap(find.text('筛选物品'));
+    await tester.pumpAndSettle();
+    expect(find.text('共 1 个物品'), findsOneWidget);
+    expect(find.text('冬季绒面被套'), findsOneWidget);
+    expect(find.text('夏季天丝四件套'), findsNothing);
+    await tester.tap(find.text('筛选物品'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('清除筛选'));
+    await tester.tap(find.text('清除筛选'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('筛选物品'));
+    await tester.tap(find.text('筛选物品'));
+    await tester.pumpAndSettle();
+    expect(find.text('共 7 个物品'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('四菜单切换、主页在库与出库统计和家庭名称同步', (tester) async {
-    await tester.pumpWidget(const HomeInventoryApp());
+    await pumpDatabaseApp(tester);
     expect(find.text('出库数'), findsOneWidget);
     expect(find.text('在库数'), findsOneWidget);
     expect(find.text('入库数'), findsNothing);
-    expect(find.text('0'), findsNWidgets(2));
-    expect(find.textContaining('当前在库物品数'), findsOneWidget);
+    expect(find.text('0'), findsOneWidget);
 
     await selectMenu(tester, '设置');
     await tester.tap(find.text('家庭名称'));
@@ -40,7 +83,7 @@ void main() {
   });
 
   testWidgets('仓库新增编辑删除、取消删除及跨菜单标签去重', (tester) async {
-    await tester.pumpWidget(const HomeInventoryApp());
+    await pumpDatabaseApp(tester);
     await selectMenu(tester, '仓库');
     await tester.tap(find.text('新增仓库'));
     await tester.pumpAndSettle();
@@ -64,7 +107,7 @@ void main() {
     expect(find.text('水杯'), findsOneWidget);
 
     await selectMenu(tester, '家');
-    expect(find.text('0'), findsNWidgets(2));
+    expect(find.text('0'), findsOneWidget);
     await selectMenu(tester, '仓库');
     await tester.tap(find.byTooltip('仓库操作'));
     await tester.pumpAndSettle();
@@ -90,10 +133,18 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    await tester.pumpWidget(const HomeInventoryApp());
+    await pumpDatabaseApp(tester);
     for (final label in ['家', '仓库', '物品', '设置']) {
       await selectMenu(tester, label);
       expect(tester.takeException(), isNull);
     }
   });
+}
+
+Future<void> pumpDatabaseApp(WidgetTester tester) async {
+  final database = AppDatabase(executor: NativeDatabase.memory());
+  final repository = InventoryRepository(database);
+  addTearDown(database.close);
+  await tester.pumpWidget(HomeInventoryApp(repository: repository));
+  await tester.pumpAndSettle();
 }

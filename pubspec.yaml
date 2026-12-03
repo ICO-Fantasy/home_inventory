@@ -11,6 +11,9 @@ dependencies:
   drift_flutter: ^0.3.1
   flutter:
     sdk: flutter
+  image_picker: ^1.2.4
+  nfc_manager: ^4.4.0
+  uuid: ^4.6.0
 
 dev_dependencies:
   flutter_test:

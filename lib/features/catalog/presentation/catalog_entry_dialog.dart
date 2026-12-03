@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
-
-import 'catalog_page.dart';
+import '../domain/catalog_models.dart';
+import '../../../../data/catalog_image_picker.dart';
+import 'catalog_images.dart';
 
 class CatalogEntryDialog extends StatefulWidget {
   const CatalogEntryDialog({
@@ -8,20 +9,57 @@ class CatalogEntryDialog extends StatefulWidget {
     required this.label,
     this.entry,
     required this.usedTags,
+    this.data,
+    this.pickImages,
+    this.scanTag,
   });
-
   final String label;
   final CatalogEntry? entry;
   final Set<String> usedTags;
-
+  final CatalogData? data;
+  final Future<List<CatalogPhoto>> Function()? pickImages;
+  final Future<String?> Function()? scanTag;
   @override
   State<CatalogEntryDialog> createState() => _CatalogEntryDialogState();
 }
 
 class _CatalogEntryDialogState extends State<CatalogEntryDialog> {
-  final _formKey = GlobalKey<FormState>();
+  final _form = GlobalKey<FormState>();
   late final _name = TextEditingController(text: widget.entry?.name);
   late final _tag = TextEditingController(text: widget.entry?.tag);
+  late String? _typeId = widget.entry?.typeId;
+  late String? _warehouseId = widget.entry?.warehouseId;
+  late final _options = {...?widget.entry?.optionIds};
+  late List<CatalogPhoto> _images = [...?widget.entry?.images];
+  bool _pickingImages = false;
+  String? _imageError;
+  bool _scanningTag = false;
+
+  Future<void> _scanTag() async {
+    setState(() => _scanningTag = true);
+    try {
+      final uuid = await widget.scanTag!();
+      if (mounted && uuid != null) setState(() => _tag.text = uuid);
+    } finally {
+      if (mounted) setState(() => _scanningTag = false);
+    }
+  }
+
+  Future<void> _addImages() async {
+    setState(() {
+      _pickingImages = true;
+      _imageError = null;
+    });
+    try {
+      final images =
+          await (widget.pickImages?.call() ?? CatalogImagePicker().pick());
+      if (mounted) setState(() => _images = [..._images, ...images]);
+    } catch (error) {
+      if (mounted) setState(() => _imageError = '无法读取图片，请重新选择。');
+    } finally {
+      if (mounted) setState(() => _pickingImages = false);
+    }
+  }
 
   @override
   void dispose() {
@@ -31,22 +69,32 @@ class _CatalogEntryDialogState extends State<CatalogEntryDialog> {
   }
 
   void _save() {
-    if (!_formKey.currentState!.validate()) return;
+    if (!_form.currentState!.validate()) return;
     Navigator.pop(
       context,
-      CatalogEntry(name: _name.text.trim(), tag: _tag.text.trim()),
+      CatalogEntry(
+        id: widget.entry?.id,
+        name: _name.text.trim(),
+        tag: _tag.text.trim(),
+        typeId: _typeId,
+        warehouseId: _warehouseId,
+        optionIds: {..._options},
+        images: [..._images],
+      ),
     );
   }
 
   @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text('${widget.entry == null ? '新增' : '编辑'}${widget.label}'),
-      content: SingleChildScrollView(
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text('${widget.entry?.id == null ? '新增' : '编辑'}${widget.label}'),
+    content: SizedBox(
+      width: 420,
+      child: SingleChildScrollView(
         child: Form(
-          key: _formKey,
+          key: _form,
           child: Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               TextFormField(
                 controller: _name,
@@ -61,27 +109,111 @@ class _CatalogEntryDialogState extends State<CatalogEntryDialog> {
                 controller: _tag,
                 decoration: const InputDecoration(
                   labelText: 'NFC 标签标识（可选）',
-                  helperText: '暂支持手动填写，扫描绑定尚未接入。',
+                  helperText: '可扫描标签填入 UUID；空标签可先写入再绑定。',
                   helperMaxLines: 3,
                 ),
-                validator: (value) {
-                  final tag = value?.trim() ?? '';
-                  return tag.isNotEmpty && widget.usedTags.contains(tag)
-                      ? '此标签已被物品或仓库使用'
-                      : null;
-                },
+                validator: (value) =>
+                    (value?.trim().isNotEmpty ?? false) &&
+                        widget.usedTags.contains(value!.trim().toLowerCase())
+                    ? '此标签已被物品或仓库使用'
+                    : null,
               ),
+              if (widget.scanTag != null)
+                TextButton.icon(
+                  onPressed: _scanningTag ? null : _scanTag,
+                  icon: const Icon(Icons.nfc),
+                  label: const Text('扫描或初始化 NFC 标签'),
+                ),
+              if (widget.data != null)
+                const Text('选择仓库后保存为入库或移库；选择“不在库”后保存为出库。'),
+              CatalogImageEditor(
+                images: _images,
+                onChanged: (images) => setState(() => _images = images),
+                onAdd: _addImages,
+                busy: _pickingImages,
+                error: _imageError,
+              ),
+              if (widget.data case final data?) ...[
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  initialValue: _warehouseId ?? '',
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: '所在仓库'),
+                  items: [
+                    const DropdownMenuItem(value: '', child: Text('不在库')),
+                    for (final warehouse in data.warehouses)
+                      DropdownMenuItem(
+                        value: warehouse.id,
+                        child: Text(warehouse.name),
+                      ),
+                  ],
+                  onChanged: (value) =>
+                      setState(() => _warehouseId = value == '' ? null : value),
+                ),
+                DropdownButtonFormField<String>(
+                  initialValue: _typeId ?? '',
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: '物品类型'),
+                  items: [
+                    const DropdownMenuItem(value: '', child: Text('未分类')),
+                    for (final type in data.types)
+                      DropdownMenuItem(value: type.id, child: Text(type.name)),
+                  ],
+                  onChanged: (value) => setState(() {
+                    _typeId = value == '' ? null : value;
+                    final allowed = data
+                        .attributesFor(_typeId)
+                        .expand(
+                          (attribute) =>
+                              attribute.options.map((option) => option.id),
+                        )
+                        .toSet();
+                    _options.removeWhere((option) => !allowed.contains(option));
+                  }),
+                ),
+                const SizedBox(height: 8),
+                const Text('切换类型会移除不适用的属性；取消可保留原记录。'),
+                for (final attribute in data.attributesFor(_typeId)) ...[
+                  const SizedBox(height: 12),
+                  Text(attribute.name),
+                  Wrap(
+                    spacing: 6,
+                    children: [
+                      for (final option in attribute.options)
+                        FilterChip(
+                          label: Text(option.name),
+                          selected: _options.contains(option.id),
+                          onSelected: (selected) => setState(() {
+                            if (!attribute.multiple) {
+                              _options.removeAll(
+                                attribute.options.map((option) => option.id),
+                              );
+                            }
+                            if (selected) {
+                              _options.add(option.id);
+                            } else {
+                              _options.remove(option.id);
+                            }
+                          }),
+                        ),
+                    ],
+                  ),
+                ],
+              ],
             ],
           ),
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('取消'),
-        ),
-        FilledButton(onPressed: _save, child: const Text('保存')),
-      ],
-    );
-  }
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('取消'),
+      ),
+      FilledButton(
+        onPressed: _pickingImages || _scanningTag ? null : _save,
+        child: const Text('保存'),
+      ),
+    ],
+  );
 }
