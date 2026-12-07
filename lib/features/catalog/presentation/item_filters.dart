@@ -50,6 +50,19 @@ class ItemFilters extends StatelessWidget {
       initiallyExpanded: false,
       childrenPadding: const EdgeInsets.only(bottom: 12),
       children: [
+        FilterChip(
+          label: const Text('未绑定 NFC'),
+          selected: filter.unboundNfcOnly,
+          onSelected: (selected) => onChanged(
+            ItemFilter(
+              categoryId: filter.categoryId,
+              typeId: filter.typeId,
+              warehouseId: filter.warehouseId,
+              options: filter.options,
+              unboundNfcOnly: selected,
+            ),
+          ),
+        ),
         _select(
           '筛选仓库',
           filter.warehouseId,
@@ -58,6 +71,7 @@ class ItemFilters extends StatelessWidget {
               .toList(),
           (value) => onChanged(
             ItemFilter(
+              unboundNfcOnly: filter.unboundNfcOnly,
               categoryId: filter.categoryId,
               typeId: filter.typeId,
               warehouseId: value,
@@ -70,7 +84,11 @@ class ItemFilters extends StatelessWidget {
           filter.categoryId,
           data.categories,
           (value) => onChanged(
-            ItemFilter(categoryId: value, warehouseId: filter.warehouseId),
+            ItemFilter(
+              unboundNfcOnly: filter.unboundNfcOnly,
+              categoryId: value,
+              warehouseId: filter.warehouseId,
+            ),
           ),
         ),
         _select(
@@ -79,6 +97,7 @@ class ItemFilters extends StatelessWidget {
           types,
           (value) => onChanged(
             ItemFilter(
+              unboundNfcOnly: filter.unboundNfcOnly,
               categoryId: filter.categoryId,
               typeId: value,
               warehouseId: filter.warehouseId,
@@ -121,6 +140,7 @@ class ItemFilters extends StatelessWidget {
                           }
                           onChanged(
                             ItemFilter(
+                              unboundNfcOnly: filter.unboundNfcOnly,
                               categoryId: filter.categoryId,
                               typeId: filter.typeId,
                               warehouseId: filter.warehouseId,

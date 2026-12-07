@@ -19,6 +19,7 @@ class CatalogEntryCard extends StatelessWidget {
     required this.onEdit,
     required this.onDelete,
     this.onPreview,
+    this.onBind,
   });
   final CatalogEntry entry;
   final String subtitle;
@@ -28,6 +29,7 @@ class CatalogEntryCard extends StatelessWidget {
   final VoidCallback onEdit;
   final VoidCallback onDelete;
   final VoidCallback? onPreview;
+  final VoidCallback? onBind;
 
   @override
   Widget build(BuildContext context) => Card(
@@ -103,11 +105,24 @@ class CatalogEntryCard extends StatelessWidget {
                   child: PopupMenuButton<String>(
                     padding: EdgeInsets.zero,
                     tooltip: '$label操作',
-                    onSelected: (value) =>
-                        value == 'edit' ? onEdit() : onDelete(),
-                    itemBuilder: (context) => const [
-                      PopupMenuItem(value: 'edit', child: Text('编辑')),
-                      PopupMenuItem(value: 'delete', child: Text('删除')),
+                    onSelected: (value) {
+                      switch (value) {
+                        case 'edit':
+                          onEdit();
+                        case 'bind':
+                          onBind?.call();
+                        case 'delete':
+                          onDelete();
+                      }
+                    },
+                    itemBuilder: (context) => [
+                      const PopupMenuItem(value: 'edit', child: Text('编辑')),
+                      if (onBind != null)
+                        const PopupMenuItem(
+                          value: 'bind',
+                          child: Text('绑定 NFC'),
+                        ),
+                      const PopupMenuItem(value: 'delete', child: Text('删除')),
                     ],
                   ),
                 ),

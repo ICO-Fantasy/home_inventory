@@ -6,10 +6,14 @@ class SettingsPage extends StatelessWidget {
     required this.homeName,
     required this.onRename,
     required this.onAddDemo,
+    required this.onDeleteNfc,
+    required this.onRecycleBin,
   });
   final String homeName;
   final VoidCallback onRename;
   final VoidCallback onAddDemo;
+  final VoidCallback onDeleteNfc;
+  final VoidCallback onRecycleBin;
   @override
   Widget build(BuildContext context) => ListView(
     padding: const EdgeInsets.all(20),
@@ -27,6 +31,22 @@ class SettingsPage extends StatelessWidget {
       ),
       const SizedBox(height: 24),
       Text('数据与同步', style: Theme.of(context).textTheme.titleLarge),
+      Card(
+        child: ListTile(
+          leading: const Icon(Icons.delete_outline, color: Colors.red),
+          title: const Text('删除 NFC 与数据', style: TextStyle(color: Colors.red)),
+          subtitle: const Text('重置保留 UUID，或清空标签；原数据暂存回收站 24 小时。'),
+          onTap: onDeleteNfc,
+        ),
+      ),
+      Card(
+        child: ListTile(
+          leading: const Icon(Icons.restore_from_trash_outlined),
+          title: const Text('回收站'),
+          subtitle: const Text('查看最近删除的数据并恢复'),
+          onTap: onRecycleBin,
+        ),
+      ),
       const SizedBox(height: 12),
       const Card(
         child: ListTile(

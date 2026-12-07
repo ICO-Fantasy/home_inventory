@@ -5,6 +5,37 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:home_inventory/data/local/app_database.dart';
 
 void main() {
+  test(
+    'version 4 migration releases deleted UUIDs and preserves recycle data',
+    () async {
+      final directory = await Directory.systemTemp.createTemp('inventory_v4_');
+      addTearDown(() => directory.delete(recursive: true));
+      final file = File('${directory.path}/inventory.sqlite');
+      final original = AppDatabase(executor: NativeDatabase(file));
+      await original.customStatement(
+        "INSERT INTO items (id, home_id, name, nfc_tag_id, created_at, updated_at, deleted_at) VALUES ('old', 'home', 'deleted item', 'tag', 1, 2, 2)",
+      );
+      await original.customStatement('DROP TABLE recycle_entries');
+      await original.customStatement('PRAGMA user_version = 4');
+      await original.close();
+      final upgraded = AppDatabase(executor: NativeDatabase(file));
+      addTearDown(upgraded.close);
+      final row = await upgraded
+          .customSelect('SELECT * FROM items')
+          .getSingle();
+      expect(row.readNullable<String>('nfc_tag_id'), isNull);
+      expect(row.read<int>('deleted_at'), 2);
+      final recycled = await upgraded
+          .customSelect('SELECT * FROM recycle_entries')
+          .getSingle();
+      expect(recycled.read<String>('old_uuid'), 'tag');
+      expect(recycled.read<String>('entity_id'), 'old');
+      await upgraded.customStatement(
+        "INSERT INTO items (id, home_id, name, nfc_tag_id, created_at, updated_at) VALUES ('new', 'home', 'replacement', 'tag', 3, 3)",
+      );
+    },
+  );
+
   test('upgrades version 3 with settings and inventory intact', () async {
     final directory = await Directory.systemTemp.createTemp('inventory_v3_');
     addTearDown(() => directory.delete(recursive: true));
@@ -120,7 +151,7 @@ void main() {
     final foreignKeys = await database
         .customSelect('PRAGMA foreign_keys')
         .getSingle();
-    expect(version.read<int>('user_version'), 4);
+    expect(version.read<int>('user_version'), 5);
     expect(foreignKeys.read<int>('foreign_keys'), 1);
   });
 

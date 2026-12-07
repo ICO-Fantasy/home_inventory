@@ -10,7 +10,7 @@ class AppDatabase extends _$AppDatabase {
     : super(executor ?? driftDatabase(name: 'home_inventory'));
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -22,6 +22,20 @@ class AppDatabase extends _$AppDatabase {
       } else {
         if (from < 3) await migrator.createTable(localSettings);
         if (from < 4) await migrator.createTable(catalogImages);
+        if (from < 5) {
+          await migrator.createTable(recycleEntries);
+          for (final table in ['items', 'warehouses']) {
+            await customStatement(
+              'INSERT INTO recycle_entries '
+              '(home_id, entity_id, is_item, old_uuid, deleted_at, mode) '
+              "SELECT home_id, id, ?, nfc_tag_id, deleted_at, 'delete' FROM $table WHERE deleted_at IS NOT NULL",
+              [table == 'items' ? 1 : 0],
+            );
+            await customStatement(
+              'UPDATE $table SET nfc_tag_id = NULL WHERE deleted_at IS NOT NULL',
+            );
+          }
+        }
       }
     },
     beforeOpen: (details) async {

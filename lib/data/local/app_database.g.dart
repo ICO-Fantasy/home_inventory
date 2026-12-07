@@ -4258,6 +4258,424 @@ class CatalogImagesCompanion extends UpdateCompanion<CatalogImage> {
   }
 }
 
+class RecycleEntries extends Table
+    with TableInfo<RecycleEntries, RecycleEntry> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  RecycleEntries(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _homeIdMeta = const VerificationMeta('homeId');
+  late final GeneratedColumn<String> homeId = GeneratedColumn<String>(
+    'home_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _entityIdMeta = const VerificationMeta(
+    'entityId',
+  );
+  late final GeneratedColumn<String> entityId = GeneratedColumn<String>(
+    'entity_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _isItemMeta = const VerificationMeta('isItem');
+  late final GeneratedColumn<int> isItem = GeneratedColumn<int>(
+    'is_item',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL CHECK (is_item IN (0, 1))',
+  );
+  static const VerificationMeta _oldUuidMeta = const VerificationMeta(
+    'oldUuid',
+  );
+  late final GeneratedColumn<String> oldUuid = GeneratedColumn<String>(
+    'old_uuid',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  late final GeneratedColumn<int> deletedAt = GeneratedColumn<int>(
+    'deleted_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _modeMeta = const VerificationMeta('mode');
+  late final GeneratedColumn<String> mode = GeneratedColumn<String>(
+    'mode',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints:
+        'NOT NULL CHECK (mode IN (\'reset\', \'erase\', \'delete\'))',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    homeId,
+    entityId,
+    isItem,
+    oldUuid,
+    deletedAt,
+    mode,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'recycle_entries';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<RecycleEntry> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('home_id')) {
+      context.handle(
+        _homeIdMeta,
+        homeId.isAcceptableOrUnknown(data['home_id']!, _homeIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_homeIdMeta);
+    }
+    if (data.containsKey('entity_id')) {
+      context.handle(
+        _entityIdMeta,
+        entityId.isAcceptableOrUnknown(data['entity_id']!, _entityIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_entityIdMeta);
+    }
+    if (data.containsKey('is_item')) {
+      context.handle(
+        _isItemMeta,
+        isItem.isAcceptableOrUnknown(data['is_item']!, _isItemMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_isItemMeta);
+    }
+    if (data.containsKey('old_uuid')) {
+      context.handle(
+        _oldUuidMeta,
+        oldUuid.isAcceptableOrUnknown(data['old_uuid']!, _oldUuidMeta),
+      );
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_deletedAtMeta);
+    }
+    if (data.containsKey('mode')) {
+      context.handle(
+        _modeMeta,
+        mode.isAcceptableOrUnknown(data['mode']!, _modeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_modeMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {homeId, entityId, isItem};
+  @override
+  RecycleEntry map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return RecycleEntry(
+      homeId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}home_id'],
+      )!,
+      entityId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}entity_id'],
+      )!,
+      isItem: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}is_item'],
+      )!,
+      oldUuid: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}old_uuid'],
+      ),
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}deleted_at'],
+      )!,
+      mode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}mode'],
+      )!,
+    );
+  }
+
+  @override
+  RecycleEntries createAlias(String alias) {
+    return RecycleEntries(attachedDatabase, alias);
+  }
+
+  @override
+  List<String> get customConstraints => const [
+    'PRIMARY KEY(home_id, entity_id, is_item)',
+  ];
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class RecycleEntry extends DataClass implements Insertable<RecycleEntry> {
+  final String homeId;
+  final String entityId;
+  final int isItem;
+  final String? oldUuid;
+  final int deletedAt;
+  final String mode;
+  const RecycleEntry({
+    required this.homeId,
+    required this.entityId,
+    required this.isItem,
+    this.oldUuid,
+    required this.deletedAt,
+    required this.mode,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['home_id'] = Variable<String>(homeId);
+    map['entity_id'] = Variable<String>(entityId);
+    map['is_item'] = Variable<int>(isItem);
+    if (!nullToAbsent || oldUuid != null) {
+      map['old_uuid'] = Variable<String>(oldUuid);
+    }
+    map['deleted_at'] = Variable<int>(deletedAt);
+    map['mode'] = Variable<String>(mode);
+    return map;
+  }
+
+  RecycleEntriesCompanion toCompanion(bool nullToAbsent) {
+    return RecycleEntriesCompanion(
+      homeId: Value(homeId),
+      entityId: Value(entityId),
+      isItem: Value(isItem),
+      oldUuid: oldUuid == null && nullToAbsent
+          ? const Value.absent()
+          : Value(oldUuid),
+      deletedAt: Value(deletedAt),
+      mode: Value(mode),
+    );
+  }
+
+  factory RecycleEntry.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return RecycleEntry(
+      homeId: serializer.fromJson<String>(json['home_id']),
+      entityId: serializer.fromJson<String>(json['entity_id']),
+      isItem: serializer.fromJson<int>(json['is_item']),
+      oldUuid: serializer.fromJson<String?>(json['old_uuid']),
+      deletedAt: serializer.fromJson<int>(json['deleted_at']),
+      mode: serializer.fromJson<String>(json['mode']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'home_id': serializer.toJson<String>(homeId),
+      'entity_id': serializer.toJson<String>(entityId),
+      'is_item': serializer.toJson<int>(isItem),
+      'old_uuid': serializer.toJson<String?>(oldUuid),
+      'deleted_at': serializer.toJson<int>(deletedAt),
+      'mode': serializer.toJson<String>(mode),
+    };
+  }
+
+  RecycleEntry copyWith({
+    String? homeId,
+    String? entityId,
+    int? isItem,
+    Value<String?> oldUuid = const Value.absent(),
+    int? deletedAt,
+    String? mode,
+  }) => RecycleEntry(
+    homeId: homeId ?? this.homeId,
+    entityId: entityId ?? this.entityId,
+    isItem: isItem ?? this.isItem,
+    oldUuid: oldUuid.present ? oldUuid.value : this.oldUuid,
+    deletedAt: deletedAt ?? this.deletedAt,
+    mode: mode ?? this.mode,
+  );
+  RecycleEntry copyWithCompanion(RecycleEntriesCompanion data) {
+    return RecycleEntry(
+      homeId: data.homeId.present ? data.homeId.value : this.homeId,
+      entityId: data.entityId.present ? data.entityId.value : this.entityId,
+      isItem: data.isItem.present ? data.isItem.value : this.isItem,
+      oldUuid: data.oldUuid.present ? data.oldUuid.value : this.oldUuid,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+      mode: data.mode.present ? data.mode.value : this.mode,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RecycleEntry(')
+          ..write('homeId: $homeId, ')
+          ..write('entityId: $entityId, ')
+          ..write('isItem: $isItem, ')
+          ..write('oldUuid: $oldUuid, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('mode: $mode')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(homeId, entityId, isItem, oldUuid, deletedAt, mode);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is RecycleEntry &&
+          other.homeId == this.homeId &&
+          other.entityId == this.entityId &&
+          other.isItem == this.isItem &&
+          other.oldUuid == this.oldUuid &&
+          other.deletedAt == this.deletedAt &&
+          other.mode == this.mode);
+}
+
+class RecycleEntriesCompanion extends UpdateCompanion<RecycleEntry> {
+  final Value<String> homeId;
+  final Value<String> entityId;
+  final Value<int> isItem;
+  final Value<String?> oldUuid;
+  final Value<int> deletedAt;
+  final Value<String> mode;
+  final Value<int> rowid;
+  const RecycleEntriesCompanion({
+    this.homeId = const Value.absent(),
+    this.entityId = const Value.absent(),
+    this.isItem = const Value.absent(),
+    this.oldUuid = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.mode = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  RecycleEntriesCompanion.insert({
+    required String homeId,
+    required String entityId,
+    required int isItem,
+    this.oldUuid = const Value.absent(),
+    required int deletedAt,
+    required String mode,
+    this.rowid = const Value.absent(),
+  }) : homeId = Value(homeId),
+       entityId = Value(entityId),
+       isItem = Value(isItem),
+       deletedAt = Value(deletedAt),
+       mode = Value(mode);
+  static Insertable<RecycleEntry> custom({
+    Expression<String>? homeId,
+    Expression<String>? entityId,
+    Expression<int>? isItem,
+    Expression<String>? oldUuid,
+    Expression<int>? deletedAt,
+    Expression<String>? mode,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (homeId != null) 'home_id': homeId,
+      if (entityId != null) 'entity_id': entityId,
+      if (isItem != null) 'is_item': isItem,
+      if (oldUuid != null) 'old_uuid': oldUuid,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (mode != null) 'mode': mode,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  RecycleEntriesCompanion copyWith({
+    Value<String>? homeId,
+    Value<String>? entityId,
+    Value<int>? isItem,
+    Value<String?>? oldUuid,
+    Value<int>? deletedAt,
+    Value<String>? mode,
+    Value<int>? rowid,
+  }) {
+    return RecycleEntriesCompanion(
+      homeId: homeId ?? this.homeId,
+      entityId: entityId ?? this.entityId,
+      isItem: isItem ?? this.isItem,
+      oldUuid: oldUuid ?? this.oldUuid,
+      deletedAt: deletedAt ?? this.deletedAt,
+      mode: mode ?? this.mode,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (homeId.present) {
+      map['home_id'] = Variable<String>(homeId.value);
+    }
+    if (entityId.present) {
+      map['entity_id'] = Variable<String>(entityId.value);
+    }
+    if (isItem.present) {
+      map['is_item'] = Variable<int>(isItem.value);
+    }
+    if (oldUuid.present) {
+      map['old_uuid'] = Variable<String>(oldUuid.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<int>(deletedAt.value);
+    }
+    if (mode.present) {
+      map['mode'] = Variable<String>(mode.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RecycleEntriesCompanion(')
+          ..write('homeId: $homeId, ')
+          ..write('entityId: $entityId, ')
+          ..write('isItem: $isItem, ')
+          ..write('oldUuid: $oldUuid, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('mode: $mode, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   late final LocalSettings localSettings = LocalSettings(this);
@@ -4286,6 +4704,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'CREATE INDEX item_values_filter ON item_attribute_values (home_id, attribute_id, option_id)',
   );
   late final CatalogImages catalogImages = CatalogImages(this);
+  late final RecycleEntries recycleEntries = RecycleEntries(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -4304,5 +4723,6 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     itemsType,
     itemValuesFilter,
     catalogImages,
+    recycleEntries,
   ];
 }

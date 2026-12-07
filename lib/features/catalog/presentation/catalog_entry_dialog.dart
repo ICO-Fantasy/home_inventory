@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../domain/catalog_models.dart';
 import '../../../../data/catalog_image_picker.dart';
@@ -12,6 +13,9 @@ class CatalogEntryDialog extends StatefulWidget {
     this.data,
     this.pickImages,
     this.scanTag,
+    this.bindTag,
+    this.bindEmptyTag,
+    this.listenForEmptyTag,
   });
   final String label;
   final CatalogEntry? entry;
@@ -19,11 +23,16 @@ class CatalogEntryDialog extends StatefulWidget {
   final CatalogData? data;
   final Future<List<CatalogPhoto>> Function()? pickImages;
   final Future<String?> Function()? scanTag;
+  final Future<String?> Function()? bindTag;
+  final Future<String?> Function()? bindEmptyTag;
+  final Future<void> Function(Future<void> Function() onEmpty)?
+  listenForEmptyTag;
   @override
   State<CatalogEntryDialog> createState() => _CatalogEntryDialogState();
 }
 
-class _CatalogEntryDialogState extends State<CatalogEntryDialog> {
+class _CatalogEntryDialogState extends State<CatalogEntryDialog>
+    with WidgetsBindingObserver {
   final _form = GlobalKey<FormState>();
   late final _name = TextEditingController(text: widget.entry?.name);
   late final _tag = TextEditingController(text: widget.entry?.tag);
@@ -34,6 +43,58 @@ class _CatalogEntryDialogState extends State<CatalogEntryDialog> {
   bool _pickingImages = false;
   String? _imageError;
   bool _scanningTag = false;
+  bool _bound = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    if ((widget.entry?.tag.isEmpty ?? true) &&
+        widget.listenForEmptyTag != null) {
+      unawaited(_listenForEmptyTag());
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed &&
+        !_scanningTag &&
+        !_bound &&
+        _tag.text.isEmpty &&
+        widget.listenForEmptyTag != null) {
+      unawaited(_listenForEmptyTag());
+    }
+  }
+
+  Future<void> _listenForEmptyTag() async {
+    try {
+      await widget.listenForEmptyTag!(() async {
+        if (!mounted || _scanningTag || _bound || _tag.text.isNotEmpty) return;
+        if (!(ModalRoute.of(context)?.isCurrent ?? false)) return;
+        if (widget.bindEmptyTag != null) await _bindTag(empty: true);
+      });
+    } catch (_) {
+      // Explicit NFC controls remain available when passive listening fails.
+    }
+  }
+
+  Future<void> _bindTag({bool empty = false}) async {
+    setState(() => _scanningTag = true);
+    try {
+      final uuid = await (empty ? widget.bindEmptyTag!() : widget.bindTag!());
+      if (mounted && uuid != null) {
+        setState(() {
+          _tag.text = uuid;
+          _bound = true;
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _scanningTag = false);
+      if (mounted && !_bound && widget.listenForEmptyTag != null) {
+        await _listenForEmptyTag();
+      }
+    }
+  }
 
   Future<void> _scanTag() async {
     setState(() => _scanningTag = true);
@@ -63,6 +124,7 @@ class _CatalogEntryDialogState extends State<CatalogEntryDialog> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _name.dispose();
     _tag.dispose();
     super.dispose();
@@ -107,6 +169,7 @@ class _CatalogEntryDialogState extends State<CatalogEntryDialog> {
               const SizedBox(height: 12),
               TextFormField(
                 controller: _tag,
+                readOnly: _bound,
                 decoration: const InputDecoration(
                   labelText: 'NFC 标签标识（可选）',
                   helperText: '可扫描标签填入 UUID；空标签可先写入再绑定。',
@@ -118,7 +181,13 @@ class _CatalogEntryDialogState extends State<CatalogEntryDialog> {
                     ? '此标签已被物品或仓库使用'
                     : null,
               ),
-              if (widget.scanTag != null)
+              if (widget.bindTag != null && !_bound)
+                FilledButton.icon(
+                  onPressed: _scanningTag ? null : _bindTag,
+                  icon: const Icon(Icons.nfc),
+                  label: const Text('绑定 NFC'),
+                ),
+              if (widget.scanTag != null && widget.bindTag == null)
                 TextButton.icon(
                   onPressed: _scanningTag ? null : _scanTag,
                   icon: const Icon(Icons.nfc),

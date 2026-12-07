@@ -118,3 +118,14 @@ CREATE TABLE catalog_images (
   FOREIGN KEY (home_id, item_id) REFERENCES items (home_id, id),
   FOREIGN KEY (home_id, warehouse_id) REFERENCES warehouses (home_id, id)
 );
+
+-- Deleted rows retain their data but release their live NFC association.
+CREATE TABLE recycle_entries (
+  home_id TEXT NOT NULL,
+  entity_id TEXT NOT NULL,
+  is_item INTEGER NOT NULL CHECK (is_item IN (0, 1)),
+  old_uuid TEXT,
+  deleted_at INTEGER NOT NULL,
+  mode TEXT NOT NULL CHECK (mode IN ('reset', 'erase', 'delete')),
+  PRIMARY KEY (home_id, entity_id, is_item)
+);

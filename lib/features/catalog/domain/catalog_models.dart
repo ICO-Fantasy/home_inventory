@@ -6,6 +6,24 @@ class CatalogPhoto {
   final Uint8List bytes;
 }
 
+enum TagDeleteMode { reset, erase }
+
+class RecycleEntry {
+  const RecycleEntry({
+    required this.entry,
+    required this.isItem,
+    required this.deletedAt,
+    required this.mode,
+    this.oldUuid,
+  });
+  final CatalogEntry entry;
+  final bool isItem;
+  final DateTime deletedAt;
+  final String mode;
+  final String? oldUuid;
+  DateTime get expiresAt => deletedAt.add(const Duration(hours: 24));
+}
+
 class CatalogEntry {
   const CatalogEntry({
     this.id,
@@ -100,15 +118,18 @@ class ItemFilter {
     this.typeId,
     this.warehouseId,
     this.options = const {},
+    this.unboundNfcOnly = false,
   });
   final String? categoryId;
   final String? typeId;
   final String? warehouseId;
   final Map<String, Set<String>> options;
+  final bool unboundNfcOnly;
 
   int get activeCount =>
       (categoryId == null ? 0 : 1) +
       (typeId == null ? 0 : 1) +
       (warehouseId == null ? 0 : 1) +
+      (unboundNfcOnly ? 1 : 0) +
       options.values.where((values) => values.isNotEmpty).length;
 }

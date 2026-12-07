@@ -16,6 +16,7 @@ class CatalogPage extends StatelessWidget {
     this.emptyText,
     this.tags,
     this.onPreview,
+    this.onBind,
   });
   final String label;
   final IconData icon;
@@ -28,6 +29,7 @@ class CatalogPage extends StatelessWidget {
   final String? emptyText;
   final List<CatalogCardTag> Function(CatalogEntry)? tags;
   final ValueChanged<CatalogEntry>? onPreview;
+  final ValueChanged<CatalogEntry>? onBind;
 
   @override
   Widget build(BuildContext context) => ListView(
@@ -68,6 +70,9 @@ class CatalogPage extends StatelessWidget {
           tags: tags?.call(entries[index]) ?? const [],
           onEdit: () => onEdit(index),
           onDelete: () => onDelete(index),
+          onBind: entries[index].tag.isEmpty && onBind != null
+              ? () => onBind!(entries[index])
+              : null,
           onPreview: entries[index].preview == null
               ? null
               : () => onPreview?.call(entries[index]),

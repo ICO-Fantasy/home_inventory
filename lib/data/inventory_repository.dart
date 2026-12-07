@@ -2,11 +2,14 @@ import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
 import '../features/catalog/domain/catalog_models.dart';
-import 'local/app_database.dart';
+import 'local/app_database.dart' hide RecycleEntry;
 
 class InventoryRepository {
-  InventoryRepository(this.database);
+  InventoryRepository(this.database, {DateTime Function()? clock})
+    : _clock = clock ?? DateTime.now;
   final AppDatabase database;
+  final DateTime Function() _clock;
+  static const recycleRetention = Duration(hours: 24);
   final _uuid = const Uuid();
   late String homeId;
 
@@ -27,6 +30,7 @@ class InventoryRepository {
           .getSingle();
       homeId = row.read<String>('value');
     });
+    await purgeExpired();
   }
 
   Future<List<QueryRow>> _select(String sql, [List<String> args = const []]) =>
@@ -185,6 +189,9 @@ class InventoryRepository {
   Future<List<String>> filterItems(ItemFilter filter) async {
     final conditions = <String>['i.home_id = ?', 'i.deleted_at IS NULL'];
     final args = <String>[homeId];
+    if (filter.unboundNfcOnly) {
+      conditions.add("(i.nfc_tag_id IS NULL OR trim(i.nfc_tag_id) = '')");
+    }
     if (filter.categoryId != null) {
       conditions.add('t.category_id = ?');
       args.add(filter.categoryId!);
@@ -229,14 +236,73 @@ class InventoryRepository {
         return (entry: entry, isItem: false);
       }
     }
-    final deleted = await _select(
-      'SELECT id FROM items WHERE home_id = ? AND lower(nfc_tag_id) = lower(?) '
-      'UNION ALL SELECT id FROM warehouses WHERE home_id = ? AND lower(nfc_tag_id) = lower(?)',
-      [homeId, uuid, homeId, uuid],
-    );
-    if (deleted.isNotEmpty) throw StateError('此标签绑定的记录已删除，不能重复绑定');
     return null;
   }
+
+  /// Release the old association only after an overwritten tag is verified.
+  Future<void> releaseNfcTag(String uuid) => database.transaction(() async {
+    final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+    for (final table in ['items', 'warehouses']) {
+      await database.customStatement(
+        'UPDATE $table SET nfc_tag_id = NULL, updated_at = ? '
+        'WHERE home_id = ? AND lower(nfc_tag_id) = lower(?) AND deleted_at IS NULL',
+        [now, homeId, uuid],
+      );
+    }
+  });
+
+  /// Only NFC association changes; concurrent catalog edits and images survive.
+  Future<void> bindNfcTag(
+    String id, {
+    required bool isItem,
+    ({CatalogEntry entry, bool isItem})? replace,
+  }) => database.transaction(() async {
+    final table = isItem ? 'items' : 'warehouses';
+    final rows = await _select(
+      'SELECT nfc_tag_id FROM $table WHERE id = ? AND home_id = ? AND deleted_at IS NULL',
+      [id, homeId],
+    );
+    if (rows.isEmpty) throw StateError('记录已不存在，请刷新');
+    final current = rows.single.readNullable<String>('nfc_tag_id');
+    if (current != null && current.toLowerCase() != id.toLowerCase()) {
+      throw StateError('此记录已绑定其他 NFC 标签，请刷新');
+    }
+    final duplicate = await findNfcTag(id);
+    if (duplicate != null &&
+        (duplicate.entry.id != id || duplicate.isItem != isItem) &&
+        (replace == null ||
+            replace.entry.id != duplicate.entry.id ||
+            replace.isItem != duplicate.isItem)) {
+      throw StateError('此 UUID 已被其他物品或仓库使用');
+    }
+    if (replace != null &&
+        (replace.entry.id != id || replace.isItem != isItem)) {
+      final previousTable = replace.isItem ? 'items' : 'warehouses';
+      final previous = await _select(
+        'SELECT id FROM $previousTable WHERE id = ? AND home_id = ? AND lower(nfc_tag_id) = lower(?) AND deleted_at IS NULL',
+        [replace.entry.id!, homeId, replace.entry.tag],
+      );
+      if (previous.isEmpty) throw StateError('原绑定关系已改变，请重新扫描确认');
+      await database.customStatement(
+        'UPDATE $previousTable SET nfc_tag_id = NULL, updated_at = ? WHERE id = ? AND home_id = ?',
+        [
+          DateTime.now().toUtc().millisecondsSinceEpoch,
+          replace.entry.id,
+          homeId,
+        ],
+      );
+    }
+    await database.customStatement(
+      'UPDATE $table SET nfc_tag_id = ?, updated_at = ? WHERE id = ? AND home_id = ?',
+      [
+        id.toLowerCase(),
+        DateTime.now().toUtc().millisecondsSinceEpoch,
+        id,
+        homeId,
+      ],
+    );
+    await _purgeReusedUuid(id);
+  });
 
   Future<void> save(
     CatalogEntry entry, {
@@ -249,8 +315,8 @@ class InventoryRepository {
     if (tag.isNotEmpty) {
       final duplicates = await _select(
         '''
-        SELECT id FROM warehouses WHERE home_id = ? AND lower(nfc_tag_id) = lower(?) AND id != ?
-        UNION ALL SELECT id FROM items WHERE home_id = ? AND lower(nfc_tag_id) = lower(?) AND id != ?
+        SELECT id FROM warehouses WHERE home_id = ? AND lower(nfc_tag_id) = lower(?) AND id != ? AND deleted_at IS NULL
+        UNION ALL SELECT id FROM items WHERE home_id = ? AND lower(nfc_tag_id) = lower(?) AND id != ? AND deleted_at IS NULL
       ''',
         [homeId, tag, id, homeId, tag, id],
       );
@@ -325,12 +391,20 @@ class InventoryRepository {
     if (entry.images case final images?) {
       await _saveImages(id, images, isItem: isItem);
     }
+    if (tag.isNotEmpty) await _purgeReusedUuid(tag);
   });
 
   Future<void> delete(
     String id, {
     required bool isItem,
+    String mode = 'delete',
   }) => database.transaction(() async {
+    final table = isItem ? 'items' : 'warehouses';
+    final rows = await _select(
+      'SELECT nfc_tag_id FROM $table WHERE id = ? AND home_id = ? AND deleted_at IS NULL',
+      [id, homeId],
+    );
+    if (rows.isEmpty) throw StateError('记录已不存在，请刷新');
     if (!isItem) {
       final occupants = await _select(
         'SELECT id FROM items WHERE home_id = ? AND warehouse_id = ? AND deleted_at IS NULL',
@@ -338,10 +412,146 @@ class InventoryRepository {
       );
       if (occupants.isNotEmpty) throw StateError('仓库中还有物品，请先移出后再删除');
     }
-    final now = DateTime.now().toUtc().millisecondsSinceEpoch;
+    final now = _clock().toUtc().millisecondsSinceEpoch;
     await database.customStatement(
-      'UPDATE ${isItem ? 'items' : 'warehouses'} SET deleted_at = ?, updated_at = ? WHERE id = ? AND home_id = ?',
+      'INSERT INTO recycle_entries (home_id, entity_id, is_item, old_uuid, deleted_at, mode) VALUES (?, ?, ?, ?, ?, ?)',
+      [
+        homeId,
+        id,
+        isItem ? 1 : 0,
+        rows.single.readNullable<String>('nfc_tag_id'),
+        now,
+        mode,
+      ],
+    );
+    await database.customStatement(
+      'UPDATE $table SET nfc_tag_id = NULL, deleted_at = ?, updated_at = ? WHERE id = ? AND home_id = ?',
       [now, now, id, homeId],
     );
+  });
+
+  Future<List<RecycleEntry>> loadRecycleBin() async {
+    await purgeExpired();
+    final result = <RecycleEntry>[];
+    for (final isItem in [true, false]) {
+      final table = isItem ? 'items' : 'warehouses';
+      final rows = await _select(
+        'SELECT e.*, r.old_uuid, r.mode FROM $table e JOIN recycle_entries r '
+        'ON r.home_id = e.home_id AND r.entity_id = e.id AND r.is_item = ${isItem ? 1 : 0} '
+        'WHERE e.home_id = ? AND e.deleted_at IS NOT NULL',
+        [homeId],
+      );
+      result.addAll(
+        rows.map(
+          (row) => RecycleEntry(
+            entry: _entry(row, previews: const []),
+            isItem: isItem,
+            deletedAt: DateTime.fromMillisecondsSinceEpoch(
+              row.read<int>('deleted_at'),
+              isUtc: true,
+            ),
+            mode: row.read<String>('mode'),
+            oldUuid: row.readNullable<String>('old_uuid'),
+          ),
+        ),
+      );
+    }
+    result.sort((a, b) => b.deletedAt.compareTo(a.deletedAt));
+    return result;
+  }
+
+  Future<void> purgeExpired() => database.transaction(() async {
+    final cutoff = _clock()
+        .toUtc()
+        .subtract(recycleRetention)
+        .millisecondsSinceEpoch;
+    final rows = await database
+        .customSelect(
+          'SELECT entity_id, is_item FROM recycle_entries WHERE home_id = ? AND deleted_at <= ?',
+          variables: [Variable(homeId), Variable(cutoff)],
+        )
+        .get();
+    for (final row in rows) {
+      await _permanentlyDelete(
+        row.read<String>('entity_id'),
+        isItem: row.read<int>('is_item') == 1,
+      );
+    }
+  });
+
+  Future<void> _purgeReusedUuid(String uuid) async {
+    final rows = await _select(
+      "SELECT entity_id, is_item FROM recycle_entries WHERE home_id = ? AND lower(old_uuid) = lower(?) AND mode = 'reset'",
+      [homeId, uuid],
+    );
+    for (final row in rows) {
+      await _permanentlyDelete(
+        row.read<String>('entity_id'),
+        isItem: row.read<int>('is_item') == 1,
+      );
+    }
+  }
+
+  Future<void> _permanentlyDelete(String id, {required bool isItem}) async {
+    final table = isItem ? 'items' : 'warehouses';
+    final deleted = await _select(
+      'SELECT id FROM $table WHERE home_id = ? AND id = ? AND deleted_at IS NOT NULL',
+      [homeId, id],
+    );
+    if (deleted.isEmpty) return;
+    await database.customStatement(
+      'DELETE FROM catalog_images WHERE home_id = ? AND ${isItem ? 'item_id' : 'warehouse_id'} = ?',
+      [homeId, id],
+    );
+    if (isItem) {
+      await database.customStatement(
+        'DELETE FROM item_attribute_values WHERE home_id = ? AND item_id = ?',
+        [homeId, id],
+      );
+    } else {
+      await database.customStatement(
+        'UPDATE items SET warehouse_id = NULL WHERE home_id = ? AND warehouse_id = ?',
+        [homeId, id],
+      );
+    }
+    await database.customStatement(
+      'DELETE FROM $table WHERE home_id = ? AND id = ? AND deleted_at IS NOT NULL',
+      [homeId, id],
+    );
+    await database.customStatement(
+      'DELETE FROM recycle_entries WHERE home_id = ? AND entity_id = ? AND is_item = ?',
+      [homeId, id, isItem ? 1 : 0],
+    );
+  }
+
+  Future<bool> restore(RecycleEntry deleted) => database.transaction(() async {
+    await purgeExpired();
+    final id = deleted.entry.id!;
+    final table = deleted.isItem ? 'items' : 'warehouses';
+    final rows = await _select(
+      'SELECT old_uuid, mode FROM recycle_entries WHERE home_id = ? AND entity_id = ? AND is_item = ${deleted.isItem ? 1 : 0}',
+      [homeId, id],
+    );
+    if (rows.isEmpty) throw StateError('记录已过期或已被新绑定覆盖');
+    final oldUuid = rows.single.readNullable<String>('old_uuid');
+    final erased = rows.single.read<String>('mode') == 'erase';
+    final available = oldUuid == null || await findNfcTag(oldUuid) == null;
+    final now = _clock().toUtc().millisecondsSinceEpoch;
+    await database.customStatement(
+      'UPDATE $table SET deleted_at = NULL, nfc_tag_id = ?, updated_at = ? WHERE home_id = ? AND id = ? AND deleted_at IS NOT NULL',
+      [available && !erased ? oldUuid : null, now, homeId, id],
+    );
+    if (deleted.isItem) {
+      await database.customStatement(
+        'UPDATE items SET warehouse_id = NULL WHERE home_id = ? AND id = ? AND warehouse_id IS NOT NULL '
+        'AND NOT EXISTS (SELECT 1 FROM warehouses w WHERE w.id = items.warehouse_id AND w.home_id = items.home_id AND w.deleted_at IS NULL)',
+        [homeId, id],
+      );
+    }
+    await database.customStatement(
+      'DELETE FROM recycle_entries WHERE home_id = ? AND entity_id = ? AND is_item = ?',
+      [homeId, id, deleted.isItem ? 1 : 0],
+    );
+    return available && !erased;
   });
 }
