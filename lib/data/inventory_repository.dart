@@ -49,7 +49,10 @@ class InventoryRepository {
     final categories = await _active('categories');
     final types = await _active('item_types');
     final attributes = await _active('attribute_definitions');
-    final options = await _active('attribute_options');
+    final options = await _select(
+      'SELECT * FROM attribute_options WHERE home_id = ? AND deleted_at IS NULL ORDER BY sort_order, created_at, id',
+      [homeId],
+    );
     final values = await _select(
       'SELECT * FROM item_attribute_values WHERE home_id = ?',
       [homeId],
@@ -102,6 +105,10 @@ class InventoryRepository {
                         CatalogChoice(option.read('id'), option.read('value')),
                   )
                   .toList(),
+              categoryId: row.readNullable('category_id'),
+              textColor: row.readNullable('text_color'),
+              backgroundColor: row.readNullable('background_color'),
+              sortEnabled: row.read<int>('sort_enabled') == 1,
             ),
           )
           .toList(),
@@ -127,6 +134,7 @@ class InventoryRepository {
     name: row.read('name'),
     tag: row.readNullable<String>('nfc_tag_id') ?? '',
     typeId: values == null ? null : row.readNullable('type_id'),
+    categoryId: values == null ? null : row.readNullable('category_id'),
     warehouseId: values == null ? null : row.readNullable('warehouse_id'),
     optionIds:
         values
@@ -193,7 +201,7 @@ class InventoryRepository {
       conditions.add("(i.nfc_tag_id IS NULL OR trim(i.nfc_tag_id) = '')");
     }
     if (filter.categoryId != null) {
-      conditions.add('t.category_id = ?');
+      conditions.add('i.category_id = ?');
       args.add(filter.categoryId!);
     }
     if (filter.typeId != null) {
@@ -223,6 +231,234 @@ class InventoryRepository {
     "UPDATE local_settings SET value = ? WHERE key = 'home_name'",
     [name.trim()],
   );
+
+  Future<void> saveTaxonomy(
+    TaxonomyKind kind,
+    String name, {
+    String? id,
+    String? parentId,
+    bool? sortEnabled,
+    List<String>? optionOrder,
+  }) => database.transaction(() async {
+    if ((sortEnabled != null || optionOrder != null) &&
+        kind != TaxonomyKind.parentTag) {
+      throw StateError('只有父标签可以设置排序');
+    }
+    if (sortEnabled == true && optionOrder == null) {
+      throw StateError('请先确认子标签顺序');
+    }
+    if (optionOrder != null) {
+      final current = await _select(
+        'SELECT id FROM attribute_options WHERE home_id = ? AND attribute_id = ? AND deleted_at IS NULL',
+        [homeId, id ?? ''],
+      );
+      final ids = current.map((row) => row.read<String>('id')).toSet();
+      if (optionOrder.length != ids.length ||
+          optionOrder.toSet().length != optionOrder.length ||
+          !ids.containsAll(optionOrder)) {
+        throw StateError('子标签已变化，请刷新后重新排列');
+      }
+    }
+    name = name.trim();
+    if (name.isEmpty || name.length > 60) throw StateError('请输入 1–60 字的名称');
+    final (table, column, parentColumn) = switch (kind) {
+      TaxonomyKind.category => ('categories', 'name', null),
+      TaxonomyKind.parentTag => (
+        'attribute_definitions',
+        'name',
+        'category_id',
+      ),
+      TaxonomyKind.childTag => ('attribute_options', 'value', 'attribute_id'),
+    };
+    if (parentColumn != null) {
+      final parentTable = kind == TaxonomyKind.parentTag
+          ? 'categories'
+          : 'attribute_definitions';
+      final parents = await _select(
+        'SELECT id FROM $parentTable WHERE home_id = ? AND id = ? AND deleted_at IS NULL',
+        [homeId, parentId ?? ''],
+      );
+      if (parents.isEmpty) throw StateError('上级分类或标签不存在，请刷新后重试');
+    }
+    if (id != null) {
+      final existing = await _select(
+        'SELECT id FROM $table WHERE home_id = ? AND id = ? AND deleted_at IS NULL'
+        '${parentColumn == null ? '' : ' AND $parentColumn = ?'}',
+        [homeId, id, if (parentColumn != null) parentId!],
+      );
+      if (existing.isEmpty) throw StateError('分类或标签已不存在，请刷新后重试');
+    }
+    final duplicates = await _select(
+      'SELECT id FROM $table WHERE home_id = ? AND $column = ? AND id != ? AND deleted_at IS NULL'
+      '${parentColumn == null ? '' : ' AND $parentColumn = ?'}',
+      [homeId, name, id ?? '', if (parentColumn != null) parentId!],
+    );
+    if (duplicates.isNotEmpty) throw StateError('同一层级已存在这个名称');
+    final now = _clock().toUtc().millisecondsSinceEpoch;
+    final targetId = id ?? _uuid.v4();
+    if (id != null) {
+      await database.customStatement(
+        'UPDATE $table SET $column = ?, updated_at = ? WHERE id = ? AND home_id = ?',
+        [name, now, id, homeId],
+      );
+    } else {
+      await database.customStatement(
+        'INSERT INTO $table (id, home_id, $column, created_at, updated_at'
+        '${parentColumn == null ? '' : ', $parentColumn'}${kind == TaxonomyKind.parentTag ? ', selection_mode' : ''}) '
+        'VALUES (?, ?, ?, ?, ?${parentColumn == null ? '' : ', ?'}${kind == TaxonomyKind.parentTag ? ', ?' : ''})',
+        [
+          targetId,
+          homeId,
+          name,
+          now,
+          now,
+          if (parentColumn != null) parentId,
+          if (kind == TaxonomyKind.parentTag) 'multiple',
+        ],
+      );
+      if (kind == TaxonomyKind.childTag) {
+        await database.customStatement(
+          'UPDATE attribute_options SET sort_order = '
+          '(SELECT COALESCE(MAX(sort_order), -1) + 1 FROM attribute_options WHERE home_id = ? AND attribute_id = ? AND id != ? AND deleted_at IS NULL) WHERE home_id = ? AND id = ?',
+          [homeId, parentId, targetId, homeId, targetId],
+        );
+      }
+    }
+    if (sortEnabled != null) {
+      await database.customStatement(
+        'UPDATE attribute_definitions SET sort_enabled = ? WHERE home_id = ? AND id = ?',
+        [sortEnabled ? 1 : 0, homeId, targetId],
+      );
+    }
+    if (optionOrder != null) {
+      for (var index = 0; index < optionOrder.length; index++) {
+        await database.customStatement(
+          'UPDATE attribute_options SET sort_order = ?, updated_at = ? WHERE home_id = ? AND attribute_id = ? AND id = ?',
+          [index, now, homeId, targetId, optionOrder[index]],
+        );
+      }
+    }
+  });
+
+  Future<void> saveTagColors(
+    String id, {
+    required int textColor,
+    required int backgroundColor,
+  }) => database.transaction(() async {
+    if ([
+      textColor,
+      backgroundColor,
+    ].any((color) => color < 0xff000000 || color > 0xffffffff)) {
+      throw StateError('请选择有效的字体颜色和背景颜色');
+    }
+    final parents = await _select(
+      'SELECT id FROM attribute_definitions WHERE home_id = ? AND id = ? AND deleted_at IS NULL',
+      [homeId, id],
+    );
+    if (parents.isEmpty) throw StateError('父标签已不存在，请刷新后重试');
+    await database.customStatement(
+      'UPDATE attribute_definitions SET text_color = ?, background_color = ?, updated_at = ? WHERE home_id = ? AND id = ?',
+      [
+        textColor,
+        backgroundColor,
+        _clock().toUtc().millisecondsSinceEpoch,
+        homeId,
+        id,
+      ],
+    );
+  });
+
+  Future<TaxonomyImpact> taxonomyImpact(TaxonomyKind kind, String id) async {
+    final data = await load();
+    final parents = data.attributes
+        .where(
+          (a) => kind == TaxonomyKind.category
+              ? a.categoryId == id
+              : kind == TaxonomyKind.parentTag && a.id == id,
+        )
+        .toList();
+    final options = kind == TaxonomyKind.childTag
+        ? {id}
+        : parents.expand((a) => a.options).map((o) => o.id).toSet();
+    final rows = await _select(
+      'SELECT i.id FROM items i WHERE i.home_id = ? AND ('
+      '${kind == TaxonomyKind.category ? 'i.category_id = ? OR ' : ''}'
+      'EXISTS (SELECT 1 FROM item_attribute_values v WHERE v.home_id = i.home_id AND v.item_id = i.id '
+      'AND v.option_id IN (${options.isEmpty ? "''" : List.filled(options.length, '?').join(',')})))',
+      [homeId, if (kind == TaxonomyKind.category) id, ...options],
+    );
+    return TaxonomyImpact(
+      parents: kind == TaxonomyKind.category ? parents.length : 0,
+      children: kind == TaxonomyKind.childTag ? 0 : options.length,
+      items: rows.length,
+    );
+  }
+
+  /// Remove the subtree and its associations, including those on recycled items.
+  Future<void> deleteTaxonomy(
+    TaxonomyKind kind,
+    String id,
+  ) => database.transaction(() async {
+    final data = await load();
+    final exists = switch (kind) {
+      TaxonomyKind.category => data.categories.any((c) => c.id == id),
+      TaxonomyKind.parentTag => data.attributes.any((a) => a.id == id),
+      TaxonomyKind.childTag => data.attributes.any(
+        (a) => a.options.any((o) => o.id == id),
+      ),
+    };
+    if (!exists) throw StateError('分类或标签已不存在，请刷新后重试');
+    final parents = data.attributes
+        .where(
+          (a) => kind == TaxonomyKind.category
+              ? a.categoryId == id
+              : kind == TaxonomyKind.parentTag && a.id == id,
+        )
+        .toList();
+    final options = kind == TaxonomyKind.childTag
+        ? {id}
+        : parents.expand((a) => a.options).map((o) => o.id).toSet();
+    final now = _clock().toUtc().millisecondsSinceEpoch;
+    for (final option in options) {
+      await database.customStatement(
+        'UPDATE items SET updated_at = ? WHERE home_id = ? AND id IN '
+        '(SELECT item_id FROM item_attribute_values WHERE home_id = ? AND option_id = ?)',
+        [now, homeId, homeId, option],
+      );
+      await database.customStatement(
+        'DELETE FROM item_attribute_values WHERE home_id = ? AND option_id = ?',
+        [homeId, option],
+      );
+      await database.customStatement(
+        'DELETE FROM attribute_options WHERE home_id = ? AND id = ?',
+        [homeId, option],
+      );
+    }
+    for (final parent in parents) {
+      await database.customStatement(
+        'DELETE FROM type_attributes WHERE home_id = ? AND attribute_id = ?',
+        [homeId, parent.id],
+      );
+      await database.customStatement(
+        'UPDATE attribute_definitions SET deleted_at = ?, updated_at = ? WHERE home_id = ? AND id = ?',
+        [now, now, homeId, parent.id],
+      );
+    }
+    if (kind == TaxonomyKind.category) {
+      await database.customStatement(
+        'UPDATE items SET category_id = NULL, type_id = NULL, updated_at = ? WHERE home_id = ? AND category_id = ?',
+        [now, homeId, id],
+      );
+      await database.customStatement(
+        'UPDATE item_types SET deleted_at = ?, updated_at = ? WHERE home_id = ? AND category_id = ?',
+        [now, now, homeId, id],
+      );
+      await database.customStatement(
+        'UPDATE categories SET deleted_at = ?, updated_at = ? WHERE home_id = ? AND id = ?',
+        [now, now, homeId, id],
+      );
+    }
+  });
 
   Future<({CatalogEntry entry, bool isItem})?> findNfcTag(String uuid) async {
     final data = await load();
@@ -323,10 +559,22 @@ class InventoryRepository {
       if (duplicates.isNotEmpty) throw StateError('此标签已被物品或仓库使用');
     }
     final data = await load();
+    final categoryId =
+        entry.categoryId ??
+        data.types.where((t) => t.id == entry.typeId).firstOrNull?.parentId;
     if (isItem) {
+      if (categoryId != null &&
+          !data.categories.any((c) => c.id == categoryId)) {
+        throw StateError('分类不存在，请重新选择');
+      }
       if (entry.typeId != null &&
           !data.types.any((type) => type.id == entry.typeId)) {
         throw StateError('物品类型不存在');
+      }
+      if (entry.typeId != null &&
+          data.types.singleWhere((type) => type.id == entry.typeId).parentId !=
+              categoryId) {
+        throw StateError('物品类型不属于当前分类');
       }
       if (entry.warehouseId != null &&
           !data.warehouses.any(
@@ -334,7 +582,7 @@ class InventoryRepository {
           )) {
         throw StateError('仓库不存在');
       }
-      final attributes = data.attributesFor(entry.typeId);
+      final attributes = data.attributesForCategory(categoryId);
       final allowed = attributes
           .expand((attribute) => attribute.options.map((option) => option.id))
           .toSet();
@@ -370,14 +618,14 @@ class InventoryRepository {
     }
     if (isItem) {
       await database.customStatement(
-        'UPDATE items SET type_id = ?, warehouse_id = ? WHERE id = ? AND home_id = ?',
-        [entry.typeId, entry.warehouseId, id, homeId],
+        'UPDATE items SET type_id = ?, category_id = ?, warehouse_id = ? WHERE id = ? AND home_id = ?',
+        [entry.typeId, categoryId, entry.warehouseId, id, homeId],
       );
       await database.customStatement(
         'DELETE FROM item_attribute_values WHERE item_id = ? AND home_id = ?',
         [id, homeId],
       );
-      for (final attribute in data.attributesFor(entry.typeId)) {
+      for (final attribute in data.attributesForCategory(categoryId)) {
         for (final option in attribute.options.where(
           (option) => entry.optionIds.contains(option.id),
         )) {

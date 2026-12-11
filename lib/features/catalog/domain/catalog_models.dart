@@ -8,6 +8,19 @@ class CatalogPhoto {
 
 enum TagDeleteMode { reset, erase }
 
+enum TaxonomyKind { category, parentTag, childTag }
+
+class TaxonomyImpact {
+  const TaxonomyImpact({
+    required this.parents,
+    required this.children,
+    required this.items,
+  });
+  final int parents;
+  final int children;
+  final int items;
+}
+
 class RecycleEntry {
   const RecycleEntry({
     required this.entry,
@@ -30,6 +43,7 @@ class CatalogEntry {
     required this.name,
     this.tag = '',
     this.typeId,
+    this.categoryId,
     this.warehouseId,
     this.optionIds = const {},
     this.images,
@@ -40,6 +54,7 @@ class CatalogEntry {
   final String name;
   final String tag;
   final String? typeId;
+  final String? categoryId;
   final String? warehouseId;
   final Set<String> optionIds;
 
@@ -52,6 +67,7 @@ class CatalogEntry {
     name: name,
     tag: tag,
     typeId: typeId,
+    categoryId: categoryId,
     warehouseId: warehouseId,
     optionIds: optionIds,
     images: images,
@@ -66,6 +82,7 @@ class CatalogEntry {
     name: name,
     tag: tag,
     typeId: typeId,
+    categoryId: categoryId,
     warehouseId: warehouseId,
     optionIds: optionIds,
     images: images,
@@ -80,11 +97,24 @@ class CatalogChoice {
 }
 
 class CatalogAttribute {
-  const CatalogAttribute(this.id, this.name, this.multiple, this.options);
+  const CatalogAttribute(
+    this.id,
+    this.name,
+    this.multiple,
+    this.options, {
+    this.categoryId,
+    this.textColor,
+    this.backgroundColor,
+    this.sortEnabled = false,
+  });
   final String id;
   final String name;
   final bool multiple;
   final List<CatalogChoice> options;
+  final String? categoryId;
+  final int? textColor;
+  final int? backgroundColor;
+  final bool sortEnabled;
 }
 
 class CatalogData {
@@ -104,6 +134,11 @@ class CatalogData {
   final List<CatalogChoice> types;
   final List<CatalogAttribute> attributes;
   final Map<String, Set<String>> typeAttributes;
+
+  List<CatalogAttribute> attributesForCategory(String? categoryId) =>
+      categoryId == null
+      ? []
+      : attributes.where((a) => a.categoryId == categoryId).toList();
 
   List<CatalogAttribute> attributesFor(String? typeId) => attributes
       .where(

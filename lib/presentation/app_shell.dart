@@ -13,6 +13,7 @@ import '../features/catalog/presentation/catalog_images.dart';
 import '../features/catalog/presentation/item_filters.dart';
 import '../features/inventory/presentation/inventory_home_page.dart';
 import '../features/settings/presentation/settings_page.dart';
+import '../features/settings/presentation/taxonomy_page.dart';
 import '../features/settings/presentation/recycle_bin_dialog.dart';
 import '../features/nfc/presentation/nfc_maintenance_dialog.dart';
 
@@ -361,28 +362,21 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     final categoryId = data.categories.any((c) => c.id == _filter.categoryId)
         ? _filter.categoryId
         : null;
-    final types = data.types.where(
-      (t) => categoryId == null || t.parentId == categoryId,
+    final attributes = data.attributes.where(
+      (a) => categoryId == null || a.categoryId == categoryId,
     );
-    final typeId = types.any((t) => t.id == _filter.typeId)
-        ? _filter.typeId
-        : null;
-    final allowed = types
-        .where((t) => typeId == null || t.id == typeId)
-        .expand((t) => data.attributesFor(t.id))
-        .expand((a) => a.options)
-        .map((o) => o.id)
-        .toSet();
     return ItemFilter(
       unboundNfcOnly: _filter.unboundNfcOnly,
       categoryId: categoryId,
-      typeId: typeId,
       warehouseId: data.warehouses.any((w) => w.id == _filter.warehouseId)
           ? _filter.warehouseId
           : null,
       options: {
-        for (final entry in _filter.options.entries)
-          entry.key: entry.value.intersection(allowed),
+        for (final attribute in attributes)
+          if (_filter.options.containsKey(attribute.id))
+            attribute.id: _filter.options[attribute.id]!.intersection(
+              attribute.options.map((o) => o.id).toSet(),
+            ),
       },
     );
   }
@@ -595,6 +589,22 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     await _write(() => _repository.renameHome(result));
   }
 
+  Future<void> _openTaxonomy() async {
+    if (_busy || _nfcFlow) return;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => TaxonomyPage(
+          load: _repository.load,
+          save: _repository.saveTaxonomy,
+          impact: _repository.taxonomyImpact,
+          saveColors: _repository.saveTagColors,
+          delete: _repository.deleteTaxonomy,
+        ),
+      ),
+    );
+    if (mounted) await _refresh();
+  }
+
   Future<void> _addDemo() async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -642,16 +652,21 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
 
   List<CatalogCardTag> _itemTags(CatalogEntry entry) {
     final data = _data!;
-    final type = data.types
-        .where((type) => type.id == entry.typeId)
+    final category = data.categories
+        .where((category) => category.id == entry.categoryId)
         .firstOrNull;
     return [
-      if (type != null) CatalogCardTag(type.name, colorIndex: 0),
+      if (category != null) CatalogCardTag(category.name, colorIndex: 0),
       for (var index = 0; index < data.attributes.length; index++)
         for (final option in data.attributes[index].options.where(
           (option) => entry.optionIds.contains(option.id),
         ))
-          CatalogCardTag(option.name, colorIndex: index + 1),
+          CatalogCardTag(
+            option.name,
+            colorIndex: index + 1,
+            textColor: data.attributes[index].textColor,
+            backgroundColor: data.attributes[index].backgroundColor,
+          ),
       if (entry.tag.isNotEmpty) const CatalogCardTag('NFC', colorIndex: 5),
     ];
   }
@@ -731,6 +746,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
               onAddDemo: _addDemo,
               onDeleteNfc: _manageNfcTags,
               onRecycleBin: _openRecycleBin,
+              onManageTaxonomy: _openTaxonomy,
             ),
           ];
     return Scaffold(

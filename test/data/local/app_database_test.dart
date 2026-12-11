@@ -3,8 +3,166 @@ import 'dart:io';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:home_inventory/data/local/app_database.dart';
+import 'package:home_inventory/data/inventory_repository.dart';
+import 'package:home_inventory/features/catalog/domain/catalog_models.dart';
 
 void main() {
+  test(
+    'version 6 gains persistent parent colors without changing item associations',
+    () async {
+      final directory = await Directory.systemTemp.createTemp(
+        'inventory_v6_colors_',
+      );
+      addTearDown(() => directory.delete(recursive: true));
+      final file = File('${directory.path}/inventory.sqlite');
+      final original = AppDatabase(executor: NativeDatabase(file));
+      final writer = InventoryRepository(original);
+      await writer.initialize();
+      await writer.saveTaxonomy(TaxonomyKind.category, '衣物');
+      final category = (await writer.load()).categories.single.id;
+      await writer.saveTaxonomy(
+        TaxonomyKind.parentTag,
+        '颜色',
+        parentId: category,
+      );
+      final parent = (await writer.load()).attributes.single.id;
+      await writer.saveTaxonomy(TaxonomyKind.childTag, '红色', parentId: parent);
+      final child = (await writer.load()).attributes.single.options.single.id;
+      await writer.save(
+        CatalogEntry(name: '衣服', categoryId: category, optionIds: {child}),
+        isItem: true,
+      );
+      await original.customStatement(
+        'ALTER TABLE attribute_definitions DROP COLUMN text_color',
+      );
+      await original.customStatement(
+        'ALTER TABLE attribute_definitions DROP COLUMN background_color',
+      );
+      await original.customStatement('PRAGMA user_version = 6');
+      await _removeVersion8Columns(original);
+      await original.close();
+
+      final upgraded = AppDatabase(executor: NativeDatabase(file));
+      final editor = InventoryRepository(upgraded);
+      await editor.initialize();
+      final migrated = await editor.load();
+      expect(migrated.attributes.single.textColor, isNull);
+      expect(migrated.attributes.single.backgroundColor, isNull);
+      expect(migrated.items.single.optionIds, {child});
+      await editor.saveTagColors(
+        parent,
+        textColor: 0xff123456,
+        backgroundColor: 0xffabcdef,
+      );
+      await editor.saveTaxonomy(
+        TaxonomyKind.parentTag,
+        '色系',
+        id: parent,
+        parentId: category,
+      );
+      await expectLater(
+        editor.saveTagColors(
+          parent,
+          textColor: -1,
+          backgroundColor: 0xff000000,
+        ),
+        throwsStateError,
+      );
+      await expectLater(
+        editor.saveTagColors(
+          'missing',
+          textColor: 0xff000000,
+          backgroundColor: 0xffffffff,
+        ),
+        throwsStateError,
+      );
+      await upgraded.close();
+
+      final reopened = AppDatabase(executor: NativeDatabase(file));
+      addTearDown(reopened.close);
+      final reader = InventoryRepository(reopened);
+      await reader.initialize();
+      final data = await reader.load();
+      expect(data.attributes.single.name, '色系');
+      expect(data.attributes.single.textColor, 0xff123456);
+      expect(data.attributes.single.backgroundColor, 0xffabcdef);
+      expect(data.items.single.categoryId, category);
+      expect(data.items.single.optionIds, {child});
+    },
+  );
+  test(
+    'version 5 migrates categories and splits shared tags without losing selections',
+    () async {
+      final directory = await Directory.systemTemp.createTemp('inventory_v5_');
+      addTearDown(() => directory.delete(recursive: true));
+      final file = File('${directory.path}/inventory.sqlite');
+      final original = AppDatabase(executor: NativeDatabase(file));
+      final writer = InventoryRepository(original);
+      await writer.initialize();
+      await writer.saveTaxonomy(TaxonomyKind.category, '衣物');
+      await writer.saveTaxonomy(TaxonomyKind.category, '床品');
+      final categories = (await writer.load()).categories;
+      await writer.saveTaxonomy(
+        TaxonomyKind.parentTag,
+        '颜色',
+        parentId: categories.first.id,
+      );
+      final parent = (await writer.load()).attributes.single;
+      await writer.saveTaxonomy(
+        TaxonomyKind.childTag,
+        '红色',
+        parentId: parent.id,
+      );
+      final option = (await writer.load()).attributes.single.options.single;
+      for (var i = 0; i < categories.length; i++) {
+        await original.customStatement(
+          'INSERT INTO item_types (id, home_id, category_id, name, created_at, updated_at) VALUES (?, ?, ?, ?, 1, 1)',
+          ['type-$i', writer.homeId, categories[i].id, '旧类型$i'],
+        );
+        await original.customStatement(
+          'INSERT INTO type_attributes VALUES (?, ?, ?)',
+          [writer.homeId, 'type-$i', parent.id],
+        );
+        await original.customStatement(
+          'INSERT INTO items (id, home_id, name, type_id, created_at, updated_at) VALUES (?, ?, ?, ?, 1, 1)',
+          ['item-$i', writer.homeId, '旧物品$i', 'type-$i'],
+        );
+        await original.customStatement(
+          'INSERT INTO item_attribute_values VALUES (?, ?, ?, ?)',
+          [writer.homeId, 'item-$i', parent.id, option.id],
+        );
+      }
+      await _removeVersion6Columns(original);
+      await original.customStatement('PRAGMA user_version = 5');
+      await original.close();
+
+      final upgraded = AppDatabase(executor: NativeDatabase(file));
+      addTearDown(upgraded.close);
+      final reader = InventoryRepository(upgraded);
+      await reader.initialize();
+      final data = await reader.load();
+      expect(data.attributes, hasLength(2));
+      for (var i = 0; i < categories.length; i++) {
+        final group = data.attributesForCategory(categories[i].id).single;
+        final item = data.items.singleWhere((item) => item.id == 'item-$i');
+        expect(group.name, '颜色');
+        expect(group.options.single.name, '红色');
+        expect(item.categoryId, categories[i].id);
+        expect(item.optionIds, {group.options.single.id});
+      }
+      expect(
+        await upgraded.customSelect('PRAGMA foreign_key_check').get(),
+        isEmpty,
+      );
+      await reader.deleteTaxonomy(TaxonomyKind.category, categories.first.id);
+      final remaining = await reader.load();
+      expect(remaining.items, hasLength(2));
+      expect(
+        remaining.items.singleWhere((i) => i.id == 'item-1').optionIds,
+        isNotEmpty,
+      );
+    },
+  );
   test(
     'version 4 migration releases deleted UUIDs and preserves recycle data',
     () async {
@@ -16,6 +174,7 @@ void main() {
         "INSERT INTO items (id, home_id, name, nfc_tag_id, created_at, updated_at, deleted_at) VALUES ('old', 'home', 'deleted item', 'tag', 1, 2, 2)",
       );
       await original.customStatement('DROP TABLE recycle_entries');
+      await _removeVersion6Columns(original);
       await original.customStatement('PRAGMA user_version = 4');
       await original.close();
       final upgraded = AppDatabase(executor: NativeDatabase(file));
@@ -49,6 +208,7 @@ void main() {
         "INSERT INTO warehouses (id, home_id, name, created_at, updated_at) VALUES ('warehouse', 'home', '旧仓库', 0, 0)",
       );
       await original.customStatement('DROP TABLE catalog_images');
+      await _removeVersion6Columns(original);
       await original.customStatement('PRAGMA user_version = 3');
     } finally {
       await original.close();
@@ -87,6 +247,7 @@ void main() {
       );
       await original.customStatement('DROP TABLE catalog_images');
       await original.customStatement('DROP TABLE local_settings');
+      await _removeVersion6Columns(original);
       await original.customStatement('PRAGMA user_version = 2');
     } finally {
       await original.close();
@@ -151,7 +312,7 @@ void main() {
     final foreignKeys = await database
         .customSelect('PRAGMA foreign_keys')
         .getSingle();
-    expect(version.read<int>('user_version'), 5);
+    expect(version.read<int>('user_version'), 8);
     expect(foreignKeys.read<int>('foreign_keys'), 1);
   });
 
@@ -195,5 +356,28 @@ void main() {
         await reopened.close();
       }
     },
+  );
+}
+
+Future<void> _removeVersion6Columns(AppDatabase database) async {
+  await _removeVersion8Columns(database);
+  await database.customStatement(
+    'ALTER TABLE attribute_definitions DROP COLUMN text_color',
+  );
+  await database.customStatement(
+    'ALTER TABLE attribute_definitions DROP COLUMN background_color',
+  );
+  await database.customStatement('ALTER TABLE items DROP COLUMN category_id');
+  await database.customStatement(
+    'ALTER TABLE attribute_definitions DROP COLUMN category_id',
+  );
+}
+
+Future<void> _removeVersion8Columns(AppDatabase database) async {
+  await database.customStatement(
+    'ALTER TABLE attribute_definitions DROP COLUMN sort_enabled',
+  );
+  await database.customStatement(
+    'ALTER TABLE attribute_options DROP COLUMN sort_order',
   );
 }

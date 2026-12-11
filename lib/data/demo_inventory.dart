@@ -57,8 +57,8 @@ Future<void> addDemoInventory(
   }.entries) {
     final attribute = uuid.v4();
     await db.customStatement(
-      'INSERT INTO attribute_definitions (id, home_id, name, selection_mode, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
-      [attribute, home, definition.key, 'multiple', now, now],
+      'INSERT INTO attribute_definitions (id, home_id, name, selection_mode, created_at, updated_at, category_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      [attribute, home, definition.key, 'multiple', now, now, bedding],
     );
     for (final value in definition.value) {
       final option = uuid.v4();

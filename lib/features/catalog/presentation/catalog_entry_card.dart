@@ -1,11 +1,19 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../domain/catalog_models.dart';
+import 'tag_palette.dart';
 
 class CatalogCardTag {
-  const CatalogCardTag(this.label, {required this.colorIndex});
+  const CatalogCardTag(
+    this.label, {
+    required this.colorIndex,
+    this.textColor,
+    this.backgroundColor,
+  });
   final String label;
   final int colorIndex;
+  final int? textColor;
+  final int? backgroundColor;
 }
 
 class CatalogEntryCard extends StatelessWidget {
@@ -142,14 +150,6 @@ class CatalogCardTags extends StatelessWidget {
   static const minFontSize = 12.0;
   static const _gap = 4.0;
   static const _padding = EdgeInsets.symmetric(horizontal: 6, vertical: 3);
-  static const _colors = <(Color, Color)>[
-    (Color(0xFFE3F2FD), Color(0xFF0D47A1)),
-    (Color(0xFFE8F5E9), Color(0xFF1B5E20)),
-    (Color(0xFFFFF3E0), Color(0xFF8A3C00)),
-    (Color(0xFFF3E5F5), Color(0xFF6A1B9A)),
-    (Color(0xFFE0F2F1), Color(0xFF004D40)),
-    (Color(0xFFFCE4EC), Color(0xFF880E4F)),
-  ];
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -180,7 +180,7 @@ class CatalogCardTags extends StatelessWidget {
           rowHeight = 0;
         }
         if (y + height > constraints.maxHeight) break;
-        final colors = _colors[tag.colorIndex % _colors.length];
+        final colors = TagPalette.at(tag.colorIndex);
         visible.add(
           Positioned(
             left: x,
@@ -189,7 +189,9 @@ class CatalogCardTags extends StatelessWidget {
             height: height,
             child: DecoratedBox(
               decoration: BoxDecoration(
-                color: colors.$1,
+                color: tag.backgroundColor == null
+                    ? colors.$1
+                    : Color(tag.backgroundColor!),
                 borderRadius: BorderRadius.circular(5),
               ),
               child: Padding(
@@ -198,7 +200,11 @@ class CatalogCardTags extends StatelessWidget {
                   tag.label,
                   maxLines: 1,
                   softWrap: false,
-                  style: style.copyWith(color: colors.$2),
+                  style: style.copyWith(
+                    color: tag.textColor == null
+                        ? colors.$2
+                        : Color(tag.textColor!),
+                  ),
                 ),
               ),
             ),

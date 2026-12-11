@@ -8,12 +8,14 @@ class SettingsPage extends StatelessWidget {
     required this.onAddDemo,
     required this.onDeleteNfc,
     required this.onRecycleBin,
+    required this.onManageTaxonomy,
   });
   final String homeName;
   final VoidCallback onRename;
   final VoidCallback onAddDemo;
   final VoidCallback onDeleteNfc;
   final VoidCallback onRecycleBin;
+  final VoidCallback onManageTaxonomy;
   @override
   Widget build(BuildContext context) => ListView(
     padding: const EdgeInsets.all(20),
@@ -30,6 +32,15 @@ class SettingsPage extends StatelessWidget {
         ),
       ),
       const SizedBox(height: 24),
+      Card(
+        child: ListTile(
+          leading: const Icon(Icons.category_outlined),
+          title: const Text('修改分类和标签'),
+          subtitle: const Text('新增、修改或删除分类、父标签和子标签'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: onManageTaxonomy,
+        ),
+      ),
       Text('数据与同步', style: Theme.of(context).textTheme.titleLarge),
       Card(
         child: ListTile(

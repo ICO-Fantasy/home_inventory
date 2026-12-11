@@ -32,16 +32,9 @@ class ItemFilters extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final types = data.types
-        .where(
-          (type) =>
-              filter.categoryId == null || type.parentId == filter.categoryId,
-        )
-        .toList();
-    final allowed = types
-        .where((type) => filter.typeId == null || type.id == filter.typeId)
-        .expand((type) => data.typeAttributes[type.id] ?? <String>{})
-        .toSet();
+    final attributes = data.attributes.where(
+      (a) => filter.categoryId == null || a.categoryId == filter.categoryId,
+    );
     return ExpansionTile(
       title: const Text('筛选物品'),
       subtitle: filter.activeCount == 0
@@ -91,36 +84,35 @@ class ItemFilters extends StatelessWidget {
             ),
           ),
         ),
-        _select(
-          '筛选类型',
-          filter.typeId,
-          types,
-          (value) => onChanged(
-            ItemFilter(
-              unboundNfcOnly: filter.unboundNfcOnly,
-              categoryId: filter.categoryId,
-              typeId: value,
-              warehouseId: filter.warehouseId,
-            ),
-          ),
-        ),
         const SizedBox(height: 12),
-        const Text('同一属性匹配任一选项，不同属性同时满足。'),
-        for (final attribute in data.attributes.where(
-          (attribute) => allowed.contains(attribute.id),
-        ))
+        const Text('父标签仅作分组。同组子标签满足任一项，不同组同时满足。'),
+        for (final attribute in attributes)
           Padding(
             padding: const EdgeInsets.only(top: 12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(attribute.name),
+                Text(
+                  '${data.categories.where((c) => c.id == attribute.categoryId).firstOrNull?.name ?? ''} / ${attribute.name}',
+                ),
                 Wrap(
                   spacing: 6,
                   children: [
                     for (final option in attribute.options)
                       FilterChip(
                         label: Text(option.name),
+                        labelStyle: attribute.textColor == null
+                            ? null
+                            : TextStyle(color: Color(attribute.textColor!)),
+                        backgroundColor: attribute.backgroundColor == null
+                            ? null
+                            : Color(attribute.backgroundColor!),
+                        selectedColor: attribute.backgroundColor == null
+                            ? null
+                            : Color(attribute.backgroundColor!),
+                        checkmarkColor: attribute.textColor == null
+                            ? null
+                            : Color(attribute.textColor!),
                         selected:
                             filter.options[attribute.id]?.contains(option.id) ??
                             false,

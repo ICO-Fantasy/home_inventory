@@ -4,6 +4,45 @@ import 'package:home_inventory/features/catalog/domain/catalog_models.dart';
 import 'package:home_inventory/features/catalog/presentation/catalog_entry_card.dart';
 
 void main() {
+  testWidgets('card tags render configured foreground and background colors', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 120,
+            height: 64,
+            child: CatalogCardTags(
+              tags: [
+                CatalogCardTag(
+                  '红色',
+                  colorIndex: 0,
+                  textColor: 0xff123456,
+                  backgroundColor: 0xffabcdef,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(
+      tester.widget<Text>(find.text('红色')).style!.color,
+      const Color(0xff123456),
+    );
+    final decoration =
+        tester
+                .widget<DecoratedBox>(
+                  find.descendant(
+                    of: find.byType(CatalogCardTags),
+                    matching: find.byType(DecoratedBox),
+                  ),
+                )
+                .decoration
+            as BoxDecoration;
+    expect(decoration.color, const Color(0xffabcdef));
+  });
   for (final scale in [1.0, 2.0]) {
     testWidgets(
       'card keeps two text lines and whole tags at text scale $scale',

@@ -1706,6 +1706,17 @@ class Items extends Table with TableInfo<Items, Item> {
     requiredDuringInsert: false,
     $customConstraints: '',
   );
+  static const VerificationMeta _categoryIdMeta = const VerificationMeta(
+    'categoryId',
+  );
+  late final GeneratedColumn<String> categoryId = GeneratedColumn<String>(
+    'category_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: 'REFERENCES categories(id)',
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -1748,6 +1759,7 @@ class Items extends Table with TableInfo<Items, Item> {
     nfcTagId,
     warehouseId,
     typeId,
+    categoryId,
     createdAt,
     updatedAt,
     deletedAt,
@@ -1815,6 +1827,12 @@ class Items extends Table with TableInfo<Items, Item> {
         typeId.isAcceptableOrUnknown(data['type_id']!, _typeIdMeta),
       );
     }
+    if (data.containsKey('category_id')) {
+      context.handle(
+        _categoryIdMeta,
+        categoryId.isAcceptableOrUnknown(data['category_id']!, _categoryIdMeta),
+      );
+    }
     if (data.containsKey('created_at')) {
       context.handle(
         _createdAtMeta,
@@ -1879,6 +1897,10 @@ class Items extends Table with TableInfo<Items, Item> {
         DriftSqlType.string,
         data['${effectivePrefix}type_id'],
       ),
+      categoryId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}category_id'],
+      ),
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}created_at'],
@@ -1918,6 +1940,7 @@ class Item extends DataClass implements Insertable<Item> {
   final String? nfcTagId;
   final String? warehouseId;
   final String? typeId;
+  final String? categoryId;
   final int createdAt;
   final int updatedAt;
   final int? deletedAt;
@@ -1929,6 +1952,7 @@ class Item extends DataClass implements Insertable<Item> {
     this.nfcTagId,
     this.warehouseId,
     this.typeId,
+    this.categoryId,
     required this.createdAt,
     required this.updatedAt,
     this.deletedAt,
@@ -1950,6 +1974,9 @@ class Item extends DataClass implements Insertable<Item> {
     }
     if (!nullToAbsent || typeId != null) {
       map['type_id'] = Variable<String>(typeId);
+    }
+    if (!nullToAbsent || categoryId != null) {
+      map['category_id'] = Variable<String>(categoryId);
     }
     map['created_at'] = Variable<int>(createdAt);
     map['updated_at'] = Variable<int>(updatedAt);
@@ -1976,6 +2003,9 @@ class Item extends DataClass implements Insertable<Item> {
       typeId: typeId == null && nullToAbsent
           ? const Value.absent()
           : Value(typeId),
+      categoryId: categoryId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(categoryId),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
       deletedAt: deletedAt == null && nullToAbsent
@@ -1997,6 +2027,7 @@ class Item extends DataClass implements Insertable<Item> {
       nfcTagId: serializer.fromJson<String?>(json['nfc_tag_id']),
       warehouseId: serializer.fromJson<String?>(json['warehouse_id']),
       typeId: serializer.fromJson<String?>(json['type_id']),
+      categoryId: serializer.fromJson<String?>(json['category_id']),
       createdAt: serializer.fromJson<int>(json['created_at']),
       updatedAt: serializer.fromJson<int>(json['updated_at']),
       deletedAt: serializer.fromJson<int?>(json['deleted_at']),
@@ -2013,6 +2044,7 @@ class Item extends DataClass implements Insertable<Item> {
       'nfc_tag_id': serializer.toJson<String?>(nfcTagId),
       'warehouse_id': serializer.toJson<String?>(warehouseId),
       'type_id': serializer.toJson<String?>(typeId),
+      'category_id': serializer.toJson<String?>(categoryId),
       'created_at': serializer.toJson<int>(createdAt),
       'updated_at': serializer.toJson<int>(updatedAt),
       'deleted_at': serializer.toJson<int?>(deletedAt),
@@ -2027,6 +2059,7 @@ class Item extends DataClass implements Insertable<Item> {
     Value<String?> nfcTagId = const Value.absent(),
     Value<String?> warehouseId = const Value.absent(),
     Value<String?> typeId = const Value.absent(),
+    Value<String?> categoryId = const Value.absent(),
     int? createdAt,
     int? updatedAt,
     Value<int?> deletedAt = const Value.absent(),
@@ -2038,6 +2071,7 @@ class Item extends DataClass implements Insertable<Item> {
     nfcTagId: nfcTagId.present ? nfcTagId.value : this.nfcTagId,
     warehouseId: warehouseId.present ? warehouseId.value : this.warehouseId,
     typeId: typeId.present ? typeId.value : this.typeId,
+    categoryId: categoryId.present ? categoryId.value : this.categoryId,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
@@ -2055,6 +2089,9 @@ class Item extends DataClass implements Insertable<Item> {
           ? data.warehouseId.value
           : this.warehouseId,
       typeId: data.typeId.present ? data.typeId.value : this.typeId,
+      categoryId: data.categoryId.present
+          ? data.categoryId.value
+          : this.categoryId,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
@@ -2071,6 +2108,7 @@ class Item extends DataClass implements Insertable<Item> {
           ..write('nfcTagId: $nfcTagId, ')
           ..write('warehouseId: $warehouseId, ')
           ..write('typeId: $typeId, ')
+          ..write('categoryId: $categoryId, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt')
@@ -2087,6 +2125,7 @@ class Item extends DataClass implements Insertable<Item> {
     nfcTagId,
     warehouseId,
     typeId,
+    categoryId,
     createdAt,
     updatedAt,
     deletedAt,
@@ -2102,6 +2141,7 @@ class Item extends DataClass implements Insertable<Item> {
           other.nfcTagId == this.nfcTagId &&
           other.warehouseId == this.warehouseId &&
           other.typeId == this.typeId &&
+          other.categoryId == this.categoryId &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
           other.deletedAt == this.deletedAt);
@@ -2115,6 +2155,7 @@ class ItemsCompanion extends UpdateCompanion<Item> {
   final Value<String?> nfcTagId;
   final Value<String?> warehouseId;
   final Value<String?> typeId;
+  final Value<String?> categoryId;
   final Value<int> createdAt;
   final Value<int> updatedAt;
   final Value<int?> deletedAt;
@@ -2127,6 +2168,7 @@ class ItemsCompanion extends UpdateCompanion<Item> {
     this.nfcTagId = const Value.absent(),
     this.warehouseId = const Value.absent(),
     this.typeId = const Value.absent(),
+    this.categoryId = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
@@ -2140,6 +2182,7 @@ class ItemsCompanion extends UpdateCompanion<Item> {
     this.nfcTagId = const Value.absent(),
     this.warehouseId = const Value.absent(),
     this.typeId = const Value.absent(),
+    this.categoryId = const Value.absent(),
     required int createdAt,
     required int updatedAt,
     this.deletedAt = const Value.absent(),
@@ -2157,6 +2200,7 @@ class ItemsCompanion extends UpdateCompanion<Item> {
     Expression<String>? nfcTagId,
     Expression<String>? warehouseId,
     Expression<String>? typeId,
+    Expression<String>? categoryId,
     Expression<int>? createdAt,
     Expression<int>? updatedAt,
     Expression<int>? deletedAt,
@@ -2170,6 +2214,7 @@ class ItemsCompanion extends UpdateCompanion<Item> {
       if (nfcTagId != null) 'nfc_tag_id': nfcTagId,
       if (warehouseId != null) 'warehouse_id': warehouseId,
       if (typeId != null) 'type_id': typeId,
+      if (categoryId != null) 'category_id': categoryId,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (deletedAt != null) 'deleted_at': deletedAt,
@@ -2185,6 +2230,7 @@ class ItemsCompanion extends UpdateCompanion<Item> {
     Value<String?>? nfcTagId,
     Value<String?>? warehouseId,
     Value<String?>? typeId,
+    Value<String?>? categoryId,
     Value<int>? createdAt,
     Value<int>? updatedAt,
     Value<int?>? deletedAt,
@@ -2198,6 +2244,7 @@ class ItemsCompanion extends UpdateCompanion<Item> {
       nfcTagId: nfcTagId ?? this.nfcTagId,
       warehouseId: warehouseId ?? this.warehouseId,
       typeId: typeId ?? this.typeId,
+      categoryId: categoryId ?? this.categoryId,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: deletedAt ?? this.deletedAt,
@@ -2229,6 +2276,9 @@ class ItemsCompanion extends UpdateCompanion<Item> {
     if (typeId.present) {
       map['type_id'] = Variable<String>(typeId.value);
     }
+    if (categoryId.present) {
+      map['category_id'] = Variable<String>(categoryId.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<int>(createdAt.value);
     }
@@ -2254,6 +2304,7 @@ class ItemsCompanion extends UpdateCompanion<Item> {
           ..write('nfcTagId: $nfcTagId, ')
           ..write('warehouseId: $warehouseId, ')
           ..write('typeId: $typeId, ')
+          ..write('categoryId: $categoryId, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
@@ -2308,6 +2359,51 @@ class AttributeDefinitions extends Table
     $customConstraints:
         'NOT NULL CHECK (selection_mode IN (\'single\', \'multiple\'))',
   );
+  static const VerificationMeta _categoryIdMeta = const VerificationMeta(
+    'categoryId',
+  );
+  late final GeneratedColumn<String> categoryId = GeneratedColumn<String>(
+    'category_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: 'REFERENCES categories(id)',
+  );
+  static const VerificationMeta _textColorMeta = const VerificationMeta(
+    'textColor',
+  );
+  late final GeneratedColumn<int> textColor = GeneratedColumn<int>(
+    'text_color',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _backgroundColorMeta = const VerificationMeta(
+    'backgroundColor',
+  );
+  late final GeneratedColumn<int> backgroundColor = GeneratedColumn<int>(
+    'background_color',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _sortEnabledMeta = const VerificationMeta(
+    'sortEnabled',
+  );
+  late final GeneratedColumn<int> sortEnabled = GeneratedColumn<int>(
+    'sort_enabled',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT 0 CHECK (sort_enabled IN (0, 1))',
+    defaultValue: const CustomExpression('0'),
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -2347,6 +2443,10 @@ class AttributeDefinitions extends Table
     homeId,
     name,
     selectionMode,
+    categoryId,
+    textColor,
+    backgroundColor,
+    sortEnabled,
     createdAt,
     updatedAt,
     deletedAt,
@@ -2394,6 +2494,36 @@ class AttributeDefinitions extends Table
       );
     } else if (isInserting) {
       context.missing(_selectionModeMeta);
+    }
+    if (data.containsKey('category_id')) {
+      context.handle(
+        _categoryIdMeta,
+        categoryId.isAcceptableOrUnknown(data['category_id']!, _categoryIdMeta),
+      );
+    }
+    if (data.containsKey('text_color')) {
+      context.handle(
+        _textColorMeta,
+        textColor.isAcceptableOrUnknown(data['text_color']!, _textColorMeta),
+      );
+    }
+    if (data.containsKey('background_color')) {
+      context.handle(
+        _backgroundColorMeta,
+        backgroundColor.isAcceptableOrUnknown(
+          data['background_color']!,
+          _backgroundColorMeta,
+        ),
+      );
+    }
+    if (data.containsKey('sort_enabled')) {
+      context.handle(
+        _sortEnabledMeta,
+        sortEnabled.isAcceptableOrUnknown(
+          data['sort_enabled']!,
+          _sortEnabledMeta,
+        ),
+      );
     }
     if (data.containsKey('created_at')) {
       context.handle(
@@ -2446,6 +2576,22 @@ class AttributeDefinitions extends Table
         DriftSqlType.string,
         data['${effectivePrefix}selection_mode'],
       )!,
+      categoryId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}category_id'],
+      ),
+      textColor: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}text_color'],
+      ),
+      backgroundColor: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}background_color'],
+      ),
+      sortEnabled: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}sort_enabled'],
+      )!,
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}created_at'],
@@ -2478,6 +2624,10 @@ class AttributeDefinition extends DataClass
   final String homeId;
   final String name;
   final String selectionMode;
+  final String? categoryId;
+  final int? textColor;
+  final int? backgroundColor;
+  final int sortEnabled;
   final int createdAt;
   final int updatedAt;
   final int? deletedAt;
@@ -2486,6 +2636,10 @@ class AttributeDefinition extends DataClass
     required this.homeId,
     required this.name,
     required this.selectionMode,
+    this.categoryId,
+    this.textColor,
+    this.backgroundColor,
+    required this.sortEnabled,
     required this.createdAt,
     required this.updatedAt,
     this.deletedAt,
@@ -2497,6 +2651,16 @@ class AttributeDefinition extends DataClass
     map['home_id'] = Variable<String>(homeId);
     map['name'] = Variable<String>(name);
     map['selection_mode'] = Variable<String>(selectionMode);
+    if (!nullToAbsent || categoryId != null) {
+      map['category_id'] = Variable<String>(categoryId);
+    }
+    if (!nullToAbsent || textColor != null) {
+      map['text_color'] = Variable<int>(textColor);
+    }
+    if (!nullToAbsent || backgroundColor != null) {
+      map['background_color'] = Variable<int>(backgroundColor);
+    }
+    map['sort_enabled'] = Variable<int>(sortEnabled);
     map['created_at'] = Variable<int>(createdAt);
     map['updated_at'] = Variable<int>(updatedAt);
     if (!nullToAbsent || deletedAt != null) {
@@ -2511,6 +2675,16 @@ class AttributeDefinition extends DataClass
       homeId: Value(homeId),
       name: Value(name),
       selectionMode: Value(selectionMode),
+      categoryId: categoryId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(categoryId),
+      textColor: textColor == null && nullToAbsent
+          ? const Value.absent()
+          : Value(textColor),
+      backgroundColor: backgroundColor == null && nullToAbsent
+          ? const Value.absent()
+          : Value(backgroundColor),
+      sortEnabled: Value(sortEnabled),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
       deletedAt: deletedAt == null && nullToAbsent
@@ -2529,6 +2703,10 @@ class AttributeDefinition extends DataClass
       homeId: serializer.fromJson<String>(json['home_id']),
       name: serializer.fromJson<String>(json['name']),
       selectionMode: serializer.fromJson<String>(json['selection_mode']),
+      categoryId: serializer.fromJson<String?>(json['category_id']),
+      textColor: serializer.fromJson<int?>(json['text_color']),
+      backgroundColor: serializer.fromJson<int?>(json['background_color']),
+      sortEnabled: serializer.fromJson<int>(json['sort_enabled']),
       createdAt: serializer.fromJson<int>(json['created_at']),
       updatedAt: serializer.fromJson<int>(json['updated_at']),
       deletedAt: serializer.fromJson<int?>(json['deleted_at']),
@@ -2542,6 +2720,10 @@ class AttributeDefinition extends DataClass
       'home_id': serializer.toJson<String>(homeId),
       'name': serializer.toJson<String>(name),
       'selection_mode': serializer.toJson<String>(selectionMode),
+      'category_id': serializer.toJson<String?>(categoryId),
+      'text_color': serializer.toJson<int?>(textColor),
+      'background_color': serializer.toJson<int?>(backgroundColor),
+      'sort_enabled': serializer.toJson<int>(sortEnabled),
       'created_at': serializer.toJson<int>(createdAt),
       'updated_at': serializer.toJson<int>(updatedAt),
       'deleted_at': serializer.toJson<int?>(deletedAt),
@@ -2553,6 +2735,10 @@ class AttributeDefinition extends DataClass
     String? homeId,
     String? name,
     String? selectionMode,
+    Value<String?> categoryId = const Value.absent(),
+    Value<int?> textColor = const Value.absent(),
+    Value<int?> backgroundColor = const Value.absent(),
+    int? sortEnabled,
     int? createdAt,
     int? updatedAt,
     Value<int?> deletedAt = const Value.absent(),
@@ -2561,6 +2747,12 @@ class AttributeDefinition extends DataClass
     homeId: homeId ?? this.homeId,
     name: name ?? this.name,
     selectionMode: selectionMode ?? this.selectionMode,
+    categoryId: categoryId.present ? categoryId.value : this.categoryId,
+    textColor: textColor.present ? textColor.value : this.textColor,
+    backgroundColor: backgroundColor.present
+        ? backgroundColor.value
+        : this.backgroundColor,
+    sortEnabled: sortEnabled ?? this.sortEnabled,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
@@ -2573,6 +2765,16 @@ class AttributeDefinition extends DataClass
       selectionMode: data.selectionMode.present
           ? data.selectionMode.value
           : this.selectionMode,
+      categoryId: data.categoryId.present
+          ? data.categoryId.value
+          : this.categoryId,
+      textColor: data.textColor.present ? data.textColor.value : this.textColor,
+      backgroundColor: data.backgroundColor.present
+          ? data.backgroundColor.value
+          : this.backgroundColor,
+      sortEnabled: data.sortEnabled.present
+          ? data.sortEnabled.value
+          : this.sortEnabled,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
@@ -2586,6 +2788,10 @@ class AttributeDefinition extends DataClass
           ..write('homeId: $homeId, ')
           ..write('name: $name, ')
           ..write('selectionMode: $selectionMode, ')
+          ..write('categoryId: $categoryId, ')
+          ..write('textColor: $textColor, ')
+          ..write('backgroundColor: $backgroundColor, ')
+          ..write('sortEnabled: $sortEnabled, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt')
@@ -2599,6 +2805,10 @@ class AttributeDefinition extends DataClass
     homeId,
     name,
     selectionMode,
+    categoryId,
+    textColor,
+    backgroundColor,
+    sortEnabled,
     createdAt,
     updatedAt,
     deletedAt,
@@ -2611,6 +2821,10 @@ class AttributeDefinition extends DataClass
           other.homeId == this.homeId &&
           other.name == this.name &&
           other.selectionMode == this.selectionMode &&
+          other.categoryId == this.categoryId &&
+          other.textColor == this.textColor &&
+          other.backgroundColor == this.backgroundColor &&
+          other.sortEnabled == this.sortEnabled &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
           other.deletedAt == this.deletedAt);
@@ -2622,6 +2836,10 @@ class AttributeDefinitionsCompanion
   final Value<String> homeId;
   final Value<String> name;
   final Value<String> selectionMode;
+  final Value<String?> categoryId;
+  final Value<int?> textColor;
+  final Value<int?> backgroundColor;
+  final Value<int> sortEnabled;
   final Value<int> createdAt;
   final Value<int> updatedAt;
   final Value<int?> deletedAt;
@@ -2631,6 +2849,10 @@ class AttributeDefinitionsCompanion
     this.homeId = const Value.absent(),
     this.name = const Value.absent(),
     this.selectionMode = const Value.absent(),
+    this.categoryId = const Value.absent(),
+    this.textColor = const Value.absent(),
+    this.backgroundColor = const Value.absent(),
+    this.sortEnabled = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
@@ -2641,6 +2863,10 @@ class AttributeDefinitionsCompanion
     required String homeId,
     required String name,
     required String selectionMode,
+    this.categoryId = const Value.absent(),
+    this.textColor = const Value.absent(),
+    this.backgroundColor = const Value.absent(),
+    this.sortEnabled = const Value.absent(),
     required int createdAt,
     required int updatedAt,
     this.deletedAt = const Value.absent(),
@@ -2656,6 +2882,10 @@ class AttributeDefinitionsCompanion
     Expression<String>? homeId,
     Expression<String>? name,
     Expression<String>? selectionMode,
+    Expression<String>? categoryId,
+    Expression<int>? textColor,
+    Expression<int>? backgroundColor,
+    Expression<int>? sortEnabled,
     Expression<int>? createdAt,
     Expression<int>? updatedAt,
     Expression<int>? deletedAt,
@@ -2666,6 +2896,10 @@ class AttributeDefinitionsCompanion
       if (homeId != null) 'home_id': homeId,
       if (name != null) 'name': name,
       if (selectionMode != null) 'selection_mode': selectionMode,
+      if (categoryId != null) 'category_id': categoryId,
+      if (textColor != null) 'text_color': textColor,
+      if (backgroundColor != null) 'background_color': backgroundColor,
+      if (sortEnabled != null) 'sort_enabled': sortEnabled,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (deletedAt != null) 'deleted_at': deletedAt,
@@ -2678,6 +2912,10 @@ class AttributeDefinitionsCompanion
     Value<String>? homeId,
     Value<String>? name,
     Value<String>? selectionMode,
+    Value<String?>? categoryId,
+    Value<int?>? textColor,
+    Value<int?>? backgroundColor,
+    Value<int>? sortEnabled,
     Value<int>? createdAt,
     Value<int>? updatedAt,
     Value<int?>? deletedAt,
@@ -2688,6 +2926,10 @@ class AttributeDefinitionsCompanion
       homeId: homeId ?? this.homeId,
       name: name ?? this.name,
       selectionMode: selectionMode ?? this.selectionMode,
+      categoryId: categoryId ?? this.categoryId,
+      textColor: textColor ?? this.textColor,
+      backgroundColor: backgroundColor ?? this.backgroundColor,
+      sortEnabled: sortEnabled ?? this.sortEnabled,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: deletedAt ?? this.deletedAt,
@@ -2709,6 +2951,18 @@ class AttributeDefinitionsCompanion
     }
     if (selectionMode.present) {
       map['selection_mode'] = Variable<String>(selectionMode.value);
+    }
+    if (categoryId.present) {
+      map['category_id'] = Variable<String>(categoryId.value);
+    }
+    if (textColor.present) {
+      map['text_color'] = Variable<int>(textColor.value);
+    }
+    if (backgroundColor.present) {
+      map['background_color'] = Variable<int>(backgroundColor.value);
+    }
+    if (sortEnabled.present) {
+      map['sort_enabled'] = Variable<int>(sortEnabled.value);
     }
     if (createdAt.present) {
       map['created_at'] = Variable<int>(createdAt.value);
@@ -2732,6 +2986,10 @@ class AttributeDefinitionsCompanion
           ..write('homeId: $homeId, ')
           ..write('name: $name, ')
           ..write('selectionMode: $selectionMode, ')
+          ..write('categoryId: $categoryId, ')
+          ..write('textColor: $textColor, ')
+          ..write('backgroundColor: $backgroundColor, ')
+          ..write('sortEnabled: $sortEnabled, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
@@ -2785,6 +3043,18 @@ class AttributeOptions extends Table
     requiredDuringInsert: true,
     $customConstraints: 'NOT NULL CHECK (length(trim(value)) > 0)',
   );
+  static const VerificationMeta _sortOrderMeta = const VerificationMeta(
+    'sortOrder',
+  );
+  late final GeneratedColumn<int> sortOrder = GeneratedColumn<int>(
+    'sort_order',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT 0 CHECK (sort_order >= 0)',
+    defaultValue: const CustomExpression('0'),
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -2824,6 +3094,7 @@ class AttributeOptions extends Table
     homeId,
     attributeId,
     value,
+    sortOrder,
     createdAt,
     updatedAt,
     deletedAt,
@@ -2871,6 +3142,12 @@ class AttributeOptions extends Table
       );
     } else if (isInserting) {
       context.missing(_valueMeta);
+    }
+    if (data.containsKey('sort_order')) {
+      context.handle(
+        _sortOrderMeta,
+        sortOrder.isAcceptableOrUnknown(data['sort_order']!, _sortOrderMeta),
+      );
     }
     if (data.containsKey('created_at')) {
       context.handle(
@@ -2924,6 +3201,10 @@ class AttributeOptions extends Table
         DriftSqlType.string,
         data['${effectivePrefix}value'],
       )!,
+      sortOrder: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}sort_order'],
+      )!,
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}created_at'],
@@ -2959,6 +3240,7 @@ class AttributeOption extends DataClass implements Insertable<AttributeOption> {
   final String homeId;
   final String attributeId;
   final String value;
+  final int sortOrder;
   final int createdAt;
   final int updatedAt;
   final int? deletedAt;
@@ -2967,6 +3249,7 @@ class AttributeOption extends DataClass implements Insertable<AttributeOption> {
     required this.homeId,
     required this.attributeId,
     required this.value,
+    required this.sortOrder,
     required this.createdAt,
     required this.updatedAt,
     this.deletedAt,
@@ -2978,6 +3261,7 @@ class AttributeOption extends DataClass implements Insertable<AttributeOption> {
     map['home_id'] = Variable<String>(homeId);
     map['attribute_id'] = Variable<String>(attributeId);
     map['value'] = Variable<String>(value);
+    map['sort_order'] = Variable<int>(sortOrder);
     map['created_at'] = Variable<int>(createdAt);
     map['updated_at'] = Variable<int>(updatedAt);
     if (!nullToAbsent || deletedAt != null) {
@@ -2992,6 +3276,7 @@ class AttributeOption extends DataClass implements Insertable<AttributeOption> {
       homeId: Value(homeId),
       attributeId: Value(attributeId),
       value: Value(value),
+      sortOrder: Value(sortOrder),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
       deletedAt: deletedAt == null && nullToAbsent
@@ -3010,6 +3295,7 @@ class AttributeOption extends DataClass implements Insertable<AttributeOption> {
       homeId: serializer.fromJson<String>(json['home_id']),
       attributeId: serializer.fromJson<String>(json['attribute_id']),
       value: serializer.fromJson<String>(json['value']),
+      sortOrder: serializer.fromJson<int>(json['sort_order']),
       createdAt: serializer.fromJson<int>(json['created_at']),
       updatedAt: serializer.fromJson<int>(json['updated_at']),
       deletedAt: serializer.fromJson<int?>(json['deleted_at']),
@@ -3023,6 +3309,7 @@ class AttributeOption extends DataClass implements Insertable<AttributeOption> {
       'home_id': serializer.toJson<String>(homeId),
       'attribute_id': serializer.toJson<String>(attributeId),
       'value': serializer.toJson<String>(value),
+      'sort_order': serializer.toJson<int>(sortOrder),
       'created_at': serializer.toJson<int>(createdAt),
       'updated_at': serializer.toJson<int>(updatedAt),
       'deleted_at': serializer.toJson<int?>(deletedAt),
@@ -3034,6 +3321,7 @@ class AttributeOption extends DataClass implements Insertable<AttributeOption> {
     String? homeId,
     String? attributeId,
     String? value,
+    int? sortOrder,
     int? createdAt,
     int? updatedAt,
     Value<int?> deletedAt = const Value.absent(),
@@ -3042,6 +3330,7 @@ class AttributeOption extends DataClass implements Insertable<AttributeOption> {
     homeId: homeId ?? this.homeId,
     attributeId: attributeId ?? this.attributeId,
     value: value ?? this.value,
+    sortOrder: sortOrder ?? this.sortOrder,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
@@ -3054,6 +3343,7 @@ class AttributeOption extends DataClass implements Insertable<AttributeOption> {
           ? data.attributeId.value
           : this.attributeId,
       value: data.value.present ? data.value.value : this.value,
+      sortOrder: data.sortOrder.present ? data.sortOrder.value : this.sortOrder,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
@@ -3067,6 +3357,7 @@ class AttributeOption extends DataClass implements Insertable<AttributeOption> {
           ..write('homeId: $homeId, ')
           ..write('attributeId: $attributeId, ')
           ..write('value: $value, ')
+          ..write('sortOrder: $sortOrder, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt')
@@ -3080,6 +3371,7 @@ class AttributeOption extends DataClass implements Insertable<AttributeOption> {
     homeId,
     attributeId,
     value,
+    sortOrder,
     createdAt,
     updatedAt,
     deletedAt,
@@ -3092,6 +3384,7 @@ class AttributeOption extends DataClass implements Insertable<AttributeOption> {
           other.homeId == this.homeId &&
           other.attributeId == this.attributeId &&
           other.value == this.value &&
+          other.sortOrder == this.sortOrder &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
           other.deletedAt == this.deletedAt);
@@ -3102,6 +3395,7 @@ class AttributeOptionsCompanion extends UpdateCompanion<AttributeOption> {
   final Value<String> homeId;
   final Value<String> attributeId;
   final Value<String> value;
+  final Value<int> sortOrder;
   final Value<int> createdAt;
   final Value<int> updatedAt;
   final Value<int?> deletedAt;
@@ -3111,6 +3405,7 @@ class AttributeOptionsCompanion extends UpdateCompanion<AttributeOption> {
     this.homeId = const Value.absent(),
     this.attributeId = const Value.absent(),
     this.value = const Value.absent(),
+    this.sortOrder = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
@@ -3121,6 +3416,7 @@ class AttributeOptionsCompanion extends UpdateCompanion<AttributeOption> {
     required String homeId,
     required String attributeId,
     required String value,
+    this.sortOrder = const Value.absent(),
     required int createdAt,
     required int updatedAt,
     this.deletedAt = const Value.absent(),
@@ -3136,6 +3432,7 @@ class AttributeOptionsCompanion extends UpdateCompanion<AttributeOption> {
     Expression<String>? homeId,
     Expression<String>? attributeId,
     Expression<String>? value,
+    Expression<int>? sortOrder,
     Expression<int>? createdAt,
     Expression<int>? updatedAt,
     Expression<int>? deletedAt,
@@ -3146,6 +3443,7 @@ class AttributeOptionsCompanion extends UpdateCompanion<AttributeOption> {
       if (homeId != null) 'home_id': homeId,
       if (attributeId != null) 'attribute_id': attributeId,
       if (value != null) 'value': value,
+      if (sortOrder != null) 'sort_order': sortOrder,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (deletedAt != null) 'deleted_at': deletedAt,
@@ -3158,6 +3456,7 @@ class AttributeOptionsCompanion extends UpdateCompanion<AttributeOption> {
     Value<String>? homeId,
     Value<String>? attributeId,
     Value<String>? value,
+    Value<int>? sortOrder,
     Value<int>? createdAt,
     Value<int>? updatedAt,
     Value<int?>? deletedAt,
@@ -3168,6 +3467,7 @@ class AttributeOptionsCompanion extends UpdateCompanion<AttributeOption> {
       homeId: homeId ?? this.homeId,
       attributeId: attributeId ?? this.attributeId,
       value: value ?? this.value,
+      sortOrder: sortOrder ?? this.sortOrder,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: deletedAt ?? this.deletedAt,
@@ -3189,6 +3489,9 @@ class AttributeOptionsCompanion extends UpdateCompanion<AttributeOption> {
     }
     if (value.present) {
       map['value'] = Variable<String>(value.value);
+    }
+    if (sortOrder.present) {
+      map['sort_order'] = Variable<int>(sortOrder.value);
     }
     if (createdAt.present) {
       map['created_at'] = Variable<int>(createdAt.value);
@@ -3212,6 +3515,7 @@ class AttributeOptionsCompanion extends UpdateCompanion<AttributeOption> {
           ..write('homeId: $homeId, ')
           ..write('attributeId: $attributeId, ')
           ..write('value: $value, ')
+          ..write('sortOrder: $sortOrder, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')

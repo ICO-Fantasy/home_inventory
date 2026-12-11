@@ -42,7 +42,7 @@ class InventoryHomePage extends StatelessWidget {
         child: ListTile(
           leading: Icon(Icons.edit_outlined),
           title: Text('手动登记'),
-          subtitle: Text('在物品页新增或编辑，选择仓库、类型和属性后保存。'),
+          subtitle: Text('在物品页新增或编辑，选择仓库、分类和子标签后保存。'),
         ),
       ),
       Card(

@@ -36,7 +36,12 @@ class _CatalogEntryDialogState extends State<CatalogEntryDialog>
   final _form = GlobalKey<FormState>();
   late final _name = TextEditingController(text: widget.entry?.name);
   late final _tag = TextEditingController(text: widget.entry?.tag);
-  late String? _typeId = widget.entry?.typeId;
+  late String? _categoryId =
+      widget.entry?.categoryId ??
+      widget.data?.types
+          .where((t) => t.id == widget.entry?.typeId)
+          .firstOrNull
+          ?.parentId;
   late String? _warehouseId = widget.entry?.warehouseId;
   late final _options = {...?widget.entry?.optionIds};
   late List<CatalogPhoto> _images = [...?widget.entry?.images];
@@ -138,7 +143,7 @@ class _CatalogEntryDialogState extends State<CatalogEntryDialog>
         id: widget.entry?.id,
         name: _name.text.trim(),
         tag: _tag.text.trim(),
-        typeId: _typeId,
+        categoryId: _categoryId,
         warehouseId: _warehouseId,
         optionIds: {..._options},
         images: [..._images],
@@ -195,13 +200,6 @@ class _CatalogEntryDialogState extends State<CatalogEntryDialog>
                 ),
               if (widget.data != null)
                 const Text('选择仓库后保存为入库或移库；选择“不在库”后保存为出库。'),
-              CatalogImageEditor(
-                images: _images,
-                onChanged: (images) => setState(() => _images = images),
-                onAdd: _addImages,
-                busy: _pickingImages,
-                error: _imageError,
-              ),
               if (widget.data case final data?) ...[
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
@@ -220,18 +218,21 @@ class _CatalogEntryDialogState extends State<CatalogEntryDialog>
                       setState(() => _warehouseId = value == '' ? null : value),
                 ),
                 DropdownButtonFormField<String>(
-                  initialValue: _typeId ?? '',
+                  initialValue: _categoryId ?? '',
                   isExpanded: true,
-                  decoration: const InputDecoration(labelText: '物品类型'),
+                  decoration: const InputDecoration(labelText: '物品分类'),
                   items: [
                     const DropdownMenuItem(value: '', child: Text('未分类')),
-                    for (final type in data.types)
-                      DropdownMenuItem(value: type.id, child: Text(type.name)),
+                    for (final category in data.categories)
+                      DropdownMenuItem(
+                        value: category.id,
+                        child: Text(category.name),
+                      ),
                   ],
                   onChanged: (value) => setState(() {
-                    _typeId = value == '' ? null : value;
+                    _categoryId = value == '' ? null : value;
                     final allowed = data
-                        .attributesFor(_typeId)
+                        .attributesForCategory(_categoryId)
                         .expand(
                           (attribute) =>
                               attribute.options.map((option) => option.id),
@@ -241,8 +242,12 @@ class _CatalogEntryDialogState extends State<CatalogEntryDialog>
                   }),
                 ),
                 const SizedBox(height: 8),
-                const Text('切换类型会移除不适用的属性；取消可保留原记录。'),
-                for (final attribute in data.attributesFor(_typeId)) ...[
+                if (data.categories.isEmpty)
+                  const Text('暂无分类，请先到设置 → 修改分类和标签中新增分类。'),
+                const Text('切换分类会清除不适用的子标签；取消可保留原记录。'),
+                for (final attribute in data.attributesForCategory(
+                  _categoryId,
+                )) ...[
                   const SizedBox(height: 12),
                   Text(attribute.name),
                   Wrap(
@@ -251,6 +256,18 @@ class _CatalogEntryDialogState extends State<CatalogEntryDialog>
                       for (final option in attribute.options)
                         FilterChip(
                           label: Text(option.name),
+                          labelStyle: attribute.textColor == null
+                              ? null
+                              : TextStyle(color: Color(attribute.textColor!)),
+                          backgroundColor: attribute.backgroundColor == null
+                              ? null
+                              : Color(attribute.backgroundColor!),
+                          selectedColor: attribute.backgroundColor == null
+                              ? null
+                              : Color(attribute.backgroundColor!),
+                          checkmarkColor: attribute.textColor == null
+                              ? null
+                              : Color(attribute.textColor!),
                           selected: _options.contains(option.id),
                           onSelected: (selected) => setState(() {
                             if (!attribute.multiple) {
@@ -269,6 +286,13 @@ class _CatalogEntryDialogState extends State<CatalogEntryDialog>
                   ),
                 ],
               ],
+              CatalogImageEditor(
+                images: _images,
+                onChanged: (images) => setState(() => _images = images),
+                onAdd: _addImages,
+                busy: _pickingImages,
+                error: _imageError,
+              ),
             ],
           ),
         ),
