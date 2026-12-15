@@ -153,6 +153,7 @@ void main() {
     final batch = await repository.exportSyncBatch();
     expect(batch.homeId, repository.homeId);
     expect(batch.changes, hasLength(1));
+    expect((await repository.exportSyncBatch(afterSequence: batch.changes.single.sequence)).changes, isEmpty);
     await expectLater(
       repository.applySyncBatch(
         SyncBatch(homeId: 'other-home', afterSequence: 0, changes: batch.changes),

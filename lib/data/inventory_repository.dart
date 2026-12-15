@@ -140,7 +140,7 @@ class InventoryRepository {
     if (after < 0) throw ArgumentError.value(after, 'after');
     if (limit <= 0 || limit > 1000) throw ArgumentError.value(limit, 'limit');
     return _select(
-      'SELECT * FROM sync_changes WHERE home_id = ? AND changed_at > ? '
+      'SELECT * FROM sync_changes WHERE home_id = ? AND sequence > ? '
       'ORDER BY sequence, changed_at, id LIMIT $limit',
       [homeId, '$after'],
     );
@@ -162,11 +162,11 @@ class InventoryRepository {
         .toList();
   }
 
-  Future<SyncBatch> exportSyncBatch({int after = 0, int limit = 100}) async =>
+  Future<SyncBatch> exportSyncBatch({int afterSequence = 0, int limit = 100}) async =>
       SyncBatch(
         homeId: homeId,
-        afterSequence: after,
-        changes: await exportSyncChanges(after: after, limit: limit),
+        afterSequence: afterSequence,
+        changes: await exportSyncChanges(after: afterSequence, limit: limit),
       );
 
   Future<int> _nextSyncSequence() async {
