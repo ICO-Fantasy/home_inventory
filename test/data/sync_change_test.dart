@@ -36,4 +36,15 @@ void main() {
     );
     expect(SyncBatch.decode(batch.encode()).toJson(), batch.toJson());
   });
+
+  test('sync batch rejects invalid cursor', () {
+    expect(
+      () => SyncBatch.fromJson({
+        'homeId': 'home',
+        'afterSequence': -1,
+        'changes': [],
+      }),
+      throwsFormatException,
+    );
+  });
 }

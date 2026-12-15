@@ -75,7 +75,9 @@ class SyncBatch {
     final rawChanges = json['changes'];
     if (json['homeId'] is! String ||
         json['afterSequence'] is! int ||
-        rawChanges is! List) {
+        (json['afterSequence'] as int) < 0 ||
+        rawChanges is! List ||
+        rawChanges.length > 1000) {
       throw const FormatException('invalid sync batch');
     }
     return SyncBatch(
