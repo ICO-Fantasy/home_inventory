@@ -290,6 +290,17 @@ class InventoryRepository {
     });
   }
 
+  Future<void> applySyncBatchFromPeer(String peerId, SyncBatch batch) async {
+    await database.transaction(() async {
+      await applySyncBatch(batch);
+      final lastSequence = batch.changes.fold<int>(
+        batch.afterSequence,
+        (current, change) => change.sequence > current ? change.sequence : current,
+      );
+      await savePeerSequence(peerId, lastSequence);
+    });
+  }
+
   CatalogEntry _entry(
     QueryRow row, {
     List<QueryRow>? values,

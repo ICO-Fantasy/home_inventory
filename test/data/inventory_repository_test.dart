@@ -198,6 +198,22 @@ void main() {
     expect((await repository.load()).items, isEmpty);
   });
 
+  test('peer import advances cursor only after successful batch', () async {
+    const change = SyncChange(
+      entityType: 'item',
+      entityId: 'peer-item',
+      operation: 'upsert',
+      changedAt: 100,
+      sequence: 8,
+      payload: {'name': '节点物品'},
+    );
+    await repository.applySyncBatchFromPeer(
+      'phone-2',
+      SyncBatch(homeId: repository.homeId, afterSequence: 0, changes: const [change]),
+    );
+    expect(await repository.getPeerSequence('phone-2'), 8);
+  });
+
   test(
     'rejects occupied warehouse deletion and invalid attributes without partial writes',
     () async {
