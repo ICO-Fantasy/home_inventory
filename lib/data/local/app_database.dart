@@ -86,8 +86,12 @@ class AppDatabase extends _$AppDatabase {
             'ON sync_changes (home_id, changed_at, id)',
           );
         }
-        if (from < 11) await migrator.addColumn(syncChanges, syncChanges.payload);
-        if (from < 12) await migrator.addColumn(syncChanges, syncChanges.sequence);
+        if (from < 11 && !await _hasSyncColumn('payload')) {
+          await migrator.addColumn(syncChanges, syncChanges.payload);
+        }
+        if (from < 12 && !await _hasSyncColumn('sequence')) {
+          await migrator.addColumn(syncChanges, syncChanges.sequence);
+        }
       }
     },
     beforeOpen: (details) async {
@@ -154,5 +158,10 @@ class AppDatabase extends _$AppDatabase {
         );
       }
     }
+  }
+
+  Future<bool> _hasSyncColumn(String name) async {
+    final rows = await customSelect('PRAGMA table_info(sync_changes)').get();
+    return rows.any((row) => row.read<String>('name') == name);
   }
 }
