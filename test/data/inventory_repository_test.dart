@@ -114,6 +114,8 @@ void main() {
     expect(changes[0].read<String>('operation'), 'upsert');
     expect(changes[1].read<String>('operation'), 'delete');
     expect(changes[0].read<String>('entity_id'), item.id);
+    expect(await repository.loadSyncChanges(limit: 1), hasLength(1));
+    expect(() => repository.loadSyncChanges(limit: 0), throwsArgumentError);
   });
 
   test(

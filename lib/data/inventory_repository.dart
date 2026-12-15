@@ -134,11 +134,15 @@ class InventoryRepository {
     return row.read<int>('count');
   }
 
-  Future<List<QueryRow>> loadSyncChanges({int? after}) => _select(
-    'SELECT * FROM sync_changes WHERE home_id = ? AND changed_at > ? '
-    'ORDER BY changed_at, id',
-    [homeId, '${after ?? 0}'],
-  );
+  Future<List<QueryRow>> loadSyncChanges({int after = 0, int limit = 100}) {
+    if (after < 0) throw ArgumentError.value(after, 'after');
+    if (limit <= 0 || limit > 1000) throw ArgumentError.value(limit, 'limit');
+    return _select(
+      'SELECT * FROM sync_changes WHERE home_id = ? AND changed_at > ? '
+      'ORDER BY changed_at, id LIMIT $limit',
+      [homeId, '$after'],
+    );
+  }
 
   CatalogEntry _entry(
     QueryRow row, {
