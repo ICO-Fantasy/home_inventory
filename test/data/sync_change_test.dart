@@ -18,4 +18,22 @@ void main() {
   test('sync change rejects malformed JSON', () {
     expect(() => SyncChange.decode('{"entityType":"item"}'), throwsFormatException);
   });
+
+  test('sync batch round trips home and cursor metadata', () {
+    const batch = SyncBatch(
+      homeId: 'home-1',
+      afterSequence: 3,
+      changes: [
+        SyncChange(
+          entityType: 'warehouse',
+          entityId: 'warehouse-1',
+          operation: 'delete',
+          changedAt: 8,
+          sequence: 4,
+          payload: {'id': 'warehouse-1', 'deletedAt': 8},
+        ),
+      ],
+    );
+    expect(SyncBatch.decode(batch.encode()).toJson(), batch.toJson());
+  });
 }
