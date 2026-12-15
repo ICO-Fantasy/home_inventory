@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart' hide isNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:home_inventory/data/local/app_database.dart' hide SyncChange;
+import 'package:home_inventory/data/local/app_database.dart' hide SyncChange, SyncPeer;
 import 'package:home_inventory/data/inventory_repository.dart';
 import 'package:home_inventory/data/demo_inventory.dart';
 import 'package:home_inventory/features/catalog/domain/catalog_models.dart';

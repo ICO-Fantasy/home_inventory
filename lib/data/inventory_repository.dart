@@ -5,7 +5,7 @@ import 'package:uuid/uuid.dart';
 import '../features/catalog/domain/catalog_models.dart';
 import 'sync/sync_change.dart';
 import 'sync/sync_peer.dart';
-import 'local/app_database.dart' hide RecycleEntry, SyncChange;
+import 'local/app_database.dart' hide RecycleEntry, SyncChange, SyncPeer;
 
 class InventoryRepository {
   InventoryRepository(this.database, {DateTime Function()? clock})
