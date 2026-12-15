@@ -3272,6 +3272,329 @@ class SyncChangesCompanion extends UpdateCompanion<SyncChange> {
   }
 }
 
+class SyncPeers extends Table with TableInfo<SyncPeers, SyncPeer> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  SyncPeers(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _homeIdMeta = const VerificationMeta('homeId');
+  late final GeneratedColumn<String> homeId = GeneratedColumn<String>(
+    'home_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _peerIdMeta = const VerificationMeta('peerId');
+  late final GeneratedColumn<String> peerId = GeneratedColumn<String>(
+    'peer_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _lastSequenceMeta = const VerificationMeta(
+    'lastSequence',
+  );
+  late final GeneratedColumn<int> lastSequence = GeneratedColumn<int>(
+    'last_sequence',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT 0',
+    defaultValue: const CustomExpression('0'),
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    homeId,
+    peerId,
+    lastSequence,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'sync_peers';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SyncPeer> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('home_id')) {
+      context.handle(
+        _homeIdMeta,
+        homeId.isAcceptableOrUnknown(data['home_id']!, _homeIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_homeIdMeta);
+    }
+    if (data.containsKey('peer_id')) {
+      context.handle(
+        _peerIdMeta,
+        peerId.isAcceptableOrUnknown(data['peer_id']!, _peerIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_peerIdMeta);
+    }
+    if (data.containsKey('last_sequence')) {
+      context.handle(
+        _lastSequenceMeta,
+        lastSequence.isAcceptableOrUnknown(
+          data['last_sequence']!,
+          _lastSequenceMeta,
+        ),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {homeId, peerId};
+  @override
+  SyncPeer map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SyncPeer(
+      homeId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}home_id'],
+      )!,
+      peerId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}peer_id'],
+      )!,
+      lastSequence: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}last_sequence'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  SyncPeers createAlias(String alias) {
+    return SyncPeers(attachedDatabase, alias);
+  }
+
+  @override
+  List<String> get customConstraints => const ['PRIMARY KEY(home_id, peer_id)'];
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class SyncPeer extends DataClass implements Insertable<SyncPeer> {
+  final String homeId;
+  final String peerId;
+  final int lastSequence;
+  final int updatedAt;
+  const SyncPeer({
+    required this.homeId,
+    required this.peerId,
+    required this.lastSequence,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['home_id'] = Variable<String>(homeId);
+    map['peer_id'] = Variable<String>(peerId);
+    map['last_sequence'] = Variable<int>(lastSequence);
+    map['updated_at'] = Variable<int>(updatedAt);
+    return map;
+  }
+
+  SyncPeersCompanion toCompanion(bool nullToAbsent) {
+    return SyncPeersCompanion(
+      homeId: Value(homeId),
+      peerId: Value(peerId),
+      lastSequence: Value(lastSequence),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory SyncPeer.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SyncPeer(
+      homeId: serializer.fromJson<String>(json['home_id']),
+      peerId: serializer.fromJson<String>(json['peer_id']),
+      lastSequence: serializer.fromJson<int>(json['last_sequence']),
+      updatedAt: serializer.fromJson<int>(json['updated_at']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'home_id': serializer.toJson<String>(homeId),
+      'peer_id': serializer.toJson<String>(peerId),
+      'last_sequence': serializer.toJson<int>(lastSequence),
+      'updated_at': serializer.toJson<int>(updatedAt),
+    };
+  }
+
+  SyncPeer copyWith({
+    String? homeId,
+    String? peerId,
+    int? lastSequence,
+    int? updatedAt,
+  }) => SyncPeer(
+    homeId: homeId ?? this.homeId,
+    peerId: peerId ?? this.peerId,
+    lastSequence: lastSequence ?? this.lastSequence,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  SyncPeer copyWithCompanion(SyncPeersCompanion data) {
+    return SyncPeer(
+      homeId: data.homeId.present ? data.homeId.value : this.homeId,
+      peerId: data.peerId.present ? data.peerId.value : this.peerId,
+      lastSequence: data.lastSequence.present
+          ? data.lastSequence.value
+          : this.lastSequence,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SyncPeer(')
+          ..write('homeId: $homeId, ')
+          ..write('peerId: $peerId, ')
+          ..write('lastSequence: $lastSequence, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(homeId, peerId, lastSequence, updatedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SyncPeer &&
+          other.homeId == this.homeId &&
+          other.peerId == this.peerId &&
+          other.lastSequence == this.lastSequence &&
+          other.updatedAt == this.updatedAt);
+}
+
+class SyncPeersCompanion extends UpdateCompanion<SyncPeer> {
+  final Value<String> homeId;
+  final Value<String> peerId;
+  final Value<int> lastSequence;
+  final Value<int> updatedAt;
+  final Value<int> rowid;
+  const SyncPeersCompanion({
+    this.homeId = const Value.absent(),
+    this.peerId = const Value.absent(),
+    this.lastSequence = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SyncPeersCompanion.insert({
+    required String homeId,
+    required String peerId,
+    this.lastSequence = const Value.absent(),
+    required int updatedAt,
+    this.rowid = const Value.absent(),
+  }) : homeId = Value(homeId),
+       peerId = Value(peerId),
+       updatedAt = Value(updatedAt);
+  static Insertable<SyncPeer> custom({
+    Expression<String>? homeId,
+    Expression<String>? peerId,
+    Expression<int>? lastSequence,
+    Expression<int>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (homeId != null) 'home_id': homeId,
+      if (peerId != null) 'peer_id': peerId,
+      if (lastSequence != null) 'last_sequence': lastSequence,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SyncPeersCompanion copyWith({
+    Value<String>? homeId,
+    Value<String>? peerId,
+    Value<int>? lastSequence,
+    Value<int>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return SyncPeersCompanion(
+      homeId: homeId ?? this.homeId,
+      peerId: peerId ?? this.peerId,
+      lastSequence: lastSequence ?? this.lastSequence,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (homeId.present) {
+      map['home_id'] = Variable<String>(homeId.value);
+    }
+    if (peerId.present) {
+      map['peer_id'] = Variable<String>(peerId.value);
+    }
+    if (lastSequence.present) {
+      map['last_sequence'] = Variable<int>(lastSequence.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SyncPeersCompanion(')
+          ..write('homeId: $homeId, ')
+          ..write('peerId: $peerId, ')
+          ..write('lastSequence: $lastSequence, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class AttributeDefinitions extends Table
     with TableInfo<AttributeDefinitions, AttributeDefinition> {
   @override
@@ -5947,6 +6270,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final Items items = Items(this);
   late final InventoryMovements inventoryMovements = InventoryMovements(this);
   late final SyncChanges syncChanges = SyncChanges(this);
+  late final SyncPeers syncPeers = SyncPeers(this);
   late final AttributeDefinitions attributeDefinitions = AttributeDefinitions(
     this,
   );
@@ -5981,6 +6305,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     items,
     inventoryMovements,
     syncChanges,
+    syncPeers,
     attributeDefinitions,
     attributeOptions,
     typeAttributes,

@@ -169,6 +169,25 @@ class InventoryRepository {
         changes: await exportSyncChanges(after: afterSequence, limit: limit),
       );
 
+  Future<int> getPeerSequence(String peerId) async {
+    final rows = await _select(
+      'SELECT last_sequence FROM sync_peers WHERE home_id = ? AND peer_id = ?',
+      [homeId, peerId],
+    );
+    return rows.isEmpty ? 0 : rows.single.read<int>('last_sequence');
+  }
+
+  Future<void> savePeerSequence(String peerId, int sequence) async {
+    if (sequence < 0) throw ArgumentError.value(sequence, 'sequence');
+    final now = _clock().toUtc().millisecondsSinceEpoch;
+    await database.customStatement(
+      'INSERT INTO sync_peers (home_id, peer_id, last_sequence, updated_at) '
+      'VALUES (?, ?, ?, ?) ON CONFLICT(home_id, peer_id) DO UPDATE SET '
+      'last_sequence = excluded.last_sequence, updated_at = excluded.updated_at',
+      [homeId, peerId, sequence, now],
+    );
+  }
+
   Future<int> _nextSyncSequence() async {
     final row = await database.customSelect(
       'SELECT COALESCE(MAX(sequence), 0) + 1 AS next_sequence FROM sync_changes',

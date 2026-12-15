@@ -162,6 +162,15 @@ void main() {
     );
   });
 
+  test('sync peer cursors are independent and persistent', () async {
+    expect(await repository.getPeerSequence('phone-2'), 0);
+    await repository.savePeerSequence('phone-2', 4);
+    await repository.savePeerSequence('tablet-3', 2);
+    expect(await repository.getPeerSequence('phone-2'), 4);
+    expect(await repository.getPeerSequence('tablet-3'), 2);
+    await expectLater(repository.savePeerSequence('phone-2', -1), throwsArgumentError);
+  });
+
   test('sync batch rolls back when a later change is invalid', () async {
     final batch = SyncBatch(
       homeId: repository.homeId,
