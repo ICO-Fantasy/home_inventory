@@ -152,6 +152,82 @@ class InventoryRepository {
     return row.read<int>('next_sequence');
   }
 
+  Future<void> applySyncChange({
+    required String entityType,
+    required String entityId,
+    required String operation,
+    required int changedAt,
+    required Map<String, dynamic> payload,
+  }) async {
+    if (entityType != 'item' && entityType != 'warehouse') {
+      throw ArgumentError.value(entityType, 'entityType');
+    }
+    if (operation != 'upsert' && operation != 'delete') {
+      throw ArgumentError.value(operation, 'operation');
+    }
+    await database.transaction(() async {
+      final table = entityType == 'item' ? 'items' : 'warehouses';
+      final current = await _select(
+        'SELECT updated_at FROM $table WHERE home_id = ? AND id = ?',
+        [homeId, entityId],
+      );
+      if (current.isNotEmpty && current.single.read<int>('updated_at') >= changedAt) {
+        return;
+      }
+      if (operation == 'delete') {
+        await database.customStatement(
+          'UPDATE $table SET deleted_at = ?, updated_at = ?, nfc_tag_id = NULL '
+          'WHERE home_id = ? AND id = ?',
+          [changedAt, changedAt, homeId, entityId],
+        );
+        return;
+      }
+      final name = payload['name'] as String?;
+      if (name == null || name.trim().isEmpty) {
+        throw ArgumentError('payload.name must not be empty');
+      }
+      final tag = payload['nfcTagId'] as String?;
+      if (current.isEmpty) {
+        await database.customStatement(
+          'INSERT INTO $table (id, home_id, name, nfc_tag_id, updated_at, created_at'
+          '${entityType == 'item' ? ', warehouse_id, type_id, category_id' : ''}) '
+          'VALUES (?, ?, ?, ?, ?, ?${entityType == 'item' ? ', ?, ?, ?' : ''})',
+          [
+            entityId,
+            homeId,
+            name.trim(),
+            tag,
+            changedAt,
+            changedAt,
+            if (entityType == 'item') ...[
+              payload['warehouseId'],
+              payload['typeId'],
+              payload['categoryId'],
+            ],
+          ],
+        );
+      } else {
+        await database.customStatement(
+          'UPDATE $table SET name = ?, nfc_tag_id = ?, updated_at = ?, deleted_at = NULL '
+          '${entityType == 'item' ? ', warehouse_id = ?, type_id = ?, category_id = ?' : ''} '
+          'WHERE home_id = ? AND id = ?',
+          [
+            name.trim(),
+            tag,
+            changedAt,
+            if (entityType == 'item') ...[
+              payload['warehouseId'],
+              payload['typeId'],
+              payload['categoryId'],
+            ],
+            homeId,
+            entityId,
+          ],
+        );
+      }
+    });
+  }
+
   CatalogEntry _entry(
     QueryRow row, {
     List<QueryRow>? values,

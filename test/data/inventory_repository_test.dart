@@ -124,6 +124,26 @@ void main() {
     expect(() => repository.loadSyncChanges(limit: 0), throwsArgumentError);
   });
 
+  test('sync import applies newer snapshots and ignores stale snapshots', () async {
+    final changedAt = DateTime.now().toUtc().millisecondsSinceEpoch;
+    await repository.applySyncChange(
+      entityType: 'item',
+      entityId: 'remote-item',
+      operation: 'upsert',
+      changedAt: changedAt,
+      payload: const {'name': '远程物品'},
+    );
+    await repository.applySyncChange(
+      entityType: 'item',
+      entityId: 'remote-item',
+      operation: 'upsert',
+      changedAt: changedAt - 1,
+      payload: const {'name': '旧名称'},
+    );
+    expect((await repository.load()).items.single.name, '远程物品');
+    expect(await repository.loadSyncChanges(), isEmpty);
+  });
+
   test(
     'rejects occupied warehouse deletion and invalid attributes without partial writes',
     () async {
