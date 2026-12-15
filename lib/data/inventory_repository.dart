@@ -3,7 +3,8 @@ import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
 import '../features/catalog/domain/catalog_models.dart';
-import 'local/app_database.dart' hide RecycleEntry;
+import 'sync/sync_change.dart';
+import 'local/app_database.dart' hide RecycleEntry, SyncChange;
 
 class InventoryRepository {
   InventoryRepository(this.database, {DateTime Function()? clock})
@@ -145,6 +146,22 @@ class InventoryRepository {
     );
   }
 
+  Future<List<SyncChange>> exportSyncChanges({int after = 0, int limit = 100}) async {
+    final rows = await loadSyncChanges(after: after, limit: limit);
+    return rows
+        .map(
+          (row) => SyncChange(
+            entityType: row.read<String>('entity_type'),
+            entityId: row.read<String>('entity_id'),
+            operation: row.read<String>('operation'),
+            changedAt: row.read<int>('changed_at'),
+            sequence: row.read<int>('sequence'),
+            payload: jsonDecode(row.read<String>('payload')) as Map<String, dynamic>,
+          ),
+        )
+        .toList();
+  }
+
   Future<int> _nextSyncSequence() async {
     final row = await database.customSelect(
       'SELECT COALESCE(MAX(sequence), 0) + 1 AS next_sequence FROM sync_changes',
@@ -227,6 +244,14 @@ class InventoryRepository {
       }
     });
   }
+
+  Future<void> applySyncChangeObject(SyncChange change) => applySyncChange(
+    entityType: change.entityType,
+    entityId: change.entityId,
+    operation: change.operation,
+    changedAt: change.changedAt,
+    payload: change.payload,
+  );
 
   CatalogEntry _entry(
     QueryRow row, {

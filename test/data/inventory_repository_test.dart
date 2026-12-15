@@ -144,6 +144,13 @@ void main() {
     expect(await repository.loadSyncChanges(), isEmpty);
   });
 
+  test('sync changes export as transport objects', () async {
+    await repository.save(const CatalogEntry(name: '可导出物品'), isItem: true);
+    final changes = await repository.exportSyncChanges();
+    expect(changes.single.entityType, 'item');
+    expect(changes.single.payload['name'], '可导出物品');
+  });
+
   test(
     'rejects occupied warehouse deletion and invalid attributes without partial writes',
     () async {
