@@ -169,6 +169,15 @@ void main() {
     expect(await repository.getPeerSequence('phone-2'), 4);
     expect(await repository.getPeerSequence('tablet-3'), 2);
     await expectLater(repository.savePeerSequence('phone-2', -1), throwsArgumentError);
+    await repository.savePeer(
+      peerId: 'phone-2',
+      endpoint: 'http://192.168.1.20:8080',
+      transport: 'http',
+    );
+    await expectLater(
+      repository.savePeer(peerId: 'phone-2', transport: 'serial'),
+      throwsArgumentError,
+    );
   });
 
   test('sync batch rolls back when a later change is invalid', () async {

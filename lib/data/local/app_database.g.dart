@@ -3295,6 +3295,41 @@ class SyncPeers extends Table with TableInfo<SyncPeers, SyncPeer> {
     requiredDuringInsert: true,
     $customConstraints: 'NOT NULL',
   );
+  static const VerificationMeta _endpointMeta = const VerificationMeta(
+    'endpoint',
+  );
+  late final GeneratedColumn<String> endpoint = GeneratedColumn<String>(
+    'endpoint',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _transportMeta = const VerificationMeta(
+    'transport',
+  );
+  late final GeneratedColumn<String> transport = GeneratedColumn<String>(
+    'transport',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT \'http\'',
+    defaultValue: const CustomExpression('\'http\''),
+  );
+  static const VerificationMeta _enabledMeta = const VerificationMeta(
+    'enabled',
+  );
+  late final GeneratedColumn<int> enabled = GeneratedColumn<int>(
+    'enabled',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT 1',
+    defaultValue: const CustomExpression('1'),
+  );
   static const VerificationMeta _lastSequenceMeta = const VerificationMeta(
     'lastSequence',
   );
@@ -3322,6 +3357,9 @@ class SyncPeers extends Table with TableInfo<SyncPeers, SyncPeer> {
   List<GeneratedColumn> get $columns => [
     homeId,
     peerId,
+    endpoint,
+    transport,
+    enabled,
     lastSequence,
     updatedAt,
   ];
@@ -3352,6 +3390,24 @@ class SyncPeers extends Table with TableInfo<SyncPeers, SyncPeer> {
       );
     } else if (isInserting) {
       context.missing(_peerIdMeta);
+    }
+    if (data.containsKey('endpoint')) {
+      context.handle(
+        _endpointMeta,
+        endpoint.isAcceptableOrUnknown(data['endpoint']!, _endpointMeta),
+      );
+    }
+    if (data.containsKey('transport')) {
+      context.handle(
+        _transportMeta,
+        transport.isAcceptableOrUnknown(data['transport']!, _transportMeta),
+      );
+    }
+    if (data.containsKey('enabled')) {
+      context.handle(
+        _enabledMeta,
+        enabled.isAcceptableOrUnknown(data['enabled']!, _enabledMeta),
+      );
     }
     if (data.containsKey('last_sequence')) {
       context.handle(
@@ -3387,6 +3443,18 @@ class SyncPeers extends Table with TableInfo<SyncPeers, SyncPeer> {
         DriftSqlType.string,
         data['${effectivePrefix}peer_id'],
       )!,
+      endpoint: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}endpoint'],
+      ),
+      transport: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}transport'],
+      )!,
+      enabled: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}enabled'],
+      )!,
       lastSequence: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}last_sequence'],
@@ -3412,11 +3480,17 @@ class SyncPeers extends Table with TableInfo<SyncPeers, SyncPeer> {
 class SyncPeer extends DataClass implements Insertable<SyncPeer> {
   final String homeId;
   final String peerId;
+  final String? endpoint;
+  final String transport;
+  final int enabled;
   final int lastSequence;
   final int updatedAt;
   const SyncPeer({
     required this.homeId,
     required this.peerId,
+    this.endpoint,
+    required this.transport,
+    required this.enabled,
     required this.lastSequence,
     required this.updatedAt,
   });
@@ -3425,6 +3499,11 @@ class SyncPeer extends DataClass implements Insertable<SyncPeer> {
     final map = <String, Expression>{};
     map['home_id'] = Variable<String>(homeId);
     map['peer_id'] = Variable<String>(peerId);
+    if (!nullToAbsent || endpoint != null) {
+      map['endpoint'] = Variable<String>(endpoint);
+    }
+    map['transport'] = Variable<String>(transport);
+    map['enabled'] = Variable<int>(enabled);
     map['last_sequence'] = Variable<int>(lastSequence);
     map['updated_at'] = Variable<int>(updatedAt);
     return map;
@@ -3434,6 +3513,11 @@ class SyncPeer extends DataClass implements Insertable<SyncPeer> {
     return SyncPeersCompanion(
       homeId: Value(homeId),
       peerId: Value(peerId),
+      endpoint: endpoint == null && nullToAbsent
+          ? const Value.absent()
+          : Value(endpoint),
+      transport: Value(transport),
+      enabled: Value(enabled),
       lastSequence: Value(lastSequence),
       updatedAt: Value(updatedAt),
     );
@@ -3447,6 +3531,9 @@ class SyncPeer extends DataClass implements Insertable<SyncPeer> {
     return SyncPeer(
       homeId: serializer.fromJson<String>(json['home_id']),
       peerId: serializer.fromJson<String>(json['peer_id']),
+      endpoint: serializer.fromJson<String?>(json['endpoint']),
+      transport: serializer.fromJson<String>(json['transport']),
+      enabled: serializer.fromJson<int>(json['enabled']),
       lastSequence: serializer.fromJson<int>(json['last_sequence']),
       updatedAt: serializer.fromJson<int>(json['updated_at']),
     );
@@ -3457,6 +3544,9 @@ class SyncPeer extends DataClass implements Insertable<SyncPeer> {
     return <String, dynamic>{
       'home_id': serializer.toJson<String>(homeId),
       'peer_id': serializer.toJson<String>(peerId),
+      'endpoint': serializer.toJson<String?>(endpoint),
+      'transport': serializer.toJson<String>(transport),
+      'enabled': serializer.toJson<int>(enabled),
       'last_sequence': serializer.toJson<int>(lastSequence),
       'updated_at': serializer.toJson<int>(updatedAt),
     };
@@ -3465,11 +3555,17 @@ class SyncPeer extends DataClass implements Insertable<SyncPeer> {
   SyncPeer copyWith({
     String? homeId,
     String? peerId,
+    Value<String?> endpoint = const Value.absent(),
+    String? transport,
+    int? enabled,
     int? lastSequence,
     int? updatedAt,
   }) => SyncPeer(
     homeId: homeId ?? this.homeId,
     peerId: peerId ?? this.peerId,
+    endpoint: endpoint.present ? endpoint.value : this.endpoint,
+    transport: transport ?? this.transport,
+    enabled: enabled ?? this.enabled,
     lastSequence: lastSequence ?? this.lastSequence,
     updatedAt: updatedAt ?? this.updatedAt,
   );
@@ -3477,6 +3573,9 @@ class SyncPeer extends DataClass implements Insertable<SyncPeer> {
     return SyncPeer(
       homeId: data.homeId.present ? data.homeId.value : this.homeId,
       peerId: data.peerId.present ? data.peerId.value : this.peerId,
+      endpoint: data.endpoint.present ? data.endpoint.value : this.endpoint,
+      transport: data.transport.present ? data.transport.value : this.transport,
+      enabled: data.enabled.present ? data.enabled.value : this.enabled,
       lastSequence: data.lastSequence.present
           ? data.lastSequence.value
           : this.lastSequence,
@@ -3489,6 +3588,9 @@ class SyncPeer extends DataClass implements Insertable<SyncPeer> {
     return (StringBuffer('SyncPeer(')
           ..write('homeId: $homeId, ')
           ..write('peerId: $peerId, ')
+          ..write('endpoint: $endpoint, ')
+          ..write('transport: $transport, ')
+          ..write('enabled: $enabled, ')
           ..write('lastSequence: $lastSequence, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
@@ -3496,13 +3598,24 @@ class SyncPeer extends DataClass implements Insertable<SyncPeer> {
   }
 
   @override
-  int get hashCode => Object.hash(homeId, peerId, lastSequence, updatedAt);
+  int get hashCode => Object.hash(
+    homeId,
+    peerId,
+    endpoint,
+    transport,
+    enabled,
+    lastSequence,
+    updatedAt,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is SyncPeer &&
           other.homeId == this.homeId &&
           other.peerId == this.peerId &&
+          other.endpoint == this.endpoint &&
+          other.transport == this.transport &&
+          other.enabled == this.enabled &&
           other.lastSequence == this.lastSequence &&
           other.updatedAt == this.updatedAt);
 }
@@ -3510,12 +3623,18 @@ class SyncPeer extends DataClass implements Insertable<SyncPeer> {
 class SyncPeersCompanion extends UpdateCompanion<SyncPeer> {
   final Value<String> homeId;
   final Value<String> peerId;
+  final Value<String?> endpoint;
+  final Value<String> transport;
+  final Value<int> enabled;
   final Value<int> lastSequence;
   final Value<int> updatedAt;
   final Value<int> rowid;
   const SyncPeersCompanion({
     this.homeId = const Value.absent(),
     this.peerId = const Value.absent(),
+    this.endpoint = const Value.absent(),
+    this.transport = const Value.absent(),
+    this.enabled = const Value.absent(),
     this.lastSequence = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -3523,6 +3642,9 @@ class SyncPeersCompanion extends UpdateCompanion<SyncPeer> {
   SyncPeersCompanion.insert({
     required String homeId,
     required String peerId,
+    this.endpoint = const Value.absent(),
+    this.transport = const Value.absent(),
+    this.enabled = const Value.absent(),
     this.lastSequence = const Value.absent(),
     required int updatedAt,
     this.rowid = const Value.absent(),
@@ -3532,6 +3654,9 @@ class SyncPeersCompanion extends UpdateCompanion<SyncPeer> {
   static Insertable<SyncPeer> custom({
     Expression<String>? homeId,
     Expression<String>? peerId,
+    Expression<String>? endpoint,
+    Expression<String>? transport,
+    Expression<int>? enabled,
     Expression<int>? lastSequence,
     Expression<int>? updatedAt,
     Expression<int>? rowid,
@@ -3539,6 +3664,9 @@ class SyncPeersCompanion extends UpdateCompanion<SyncPeer> {
     return RawValuesInsertable({
       if (homeId != null) 'home_id': homeId,
       if (peerId != null) 'peer_id': peerId,
+      if (endpoint != null) 'endpoint': endpoint,
+      if (transport != null) 'transport': transport,
+      if (enabled != null) 'enabled': enabled,
       if (lastSequence != null) 'last_sequence': lastSequence,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (rowid != null) 'rowid': rowid,
@@ -3548,6 +3676,9 @@ class SyncPeersCompanion extends UpdateCompanion<SyncPeer> {
   SyncPeersCompanion copyWith({
     Value<String>? homeId,
     Value<String>? peerId,
+    Value<String?>? endpoint,
+    Value<String>? transport,
+    Value<int>? enabled,
     Value<int>? lastSequence,
     Value<int>? updatedAt,
     Value<int>? rowid,
@@ -3555,6 +3686,9 @@ class SyncPeersCompanion extends UpdateCompanion<SyncPeer> {
     return SyncPeersCompanion(
       homeId: homeId ?? this.homeId,
       peerId: peerId ?? this.peerId,
+      endpoint: endpoint ?? this.endpoint,
+      transport: transport ?? this.transport,
+      enabled: enabled ?? this.enabled,
       lastSequence: lastSequence ?? this.lastSequence,
       updatedAt: updatedAt ?? this.updatedAt,
       rowid: rowid ?? this.rowid,
@@ -3569,6 +3703,15 @@ class SyncPeersCompanion extends UpdateCompanion<SyncPeer> {
     }
     if (peerId.present) {
       map['peer_id'] = Variable<String>(peerId.value);
+    }
+    if (endpoint.present) {
+      map['endpoint'] = Variable<String>(endpoint.value);
+    }
+    if (transport.present) {
+      map['transport'] = Variable<String>(transport.value);
+    }
+    if (enabled.present) {
+      map['enabled'] = Variable<int>(enabled.value);
     }
     if (lastSequence.present) {
       map['last_sequence'] = Variable<int>(lastSequence.value);
@@ -3587,6 +3730,9 @@ class SyncPeersCompanion extends UpdateCompanion<SyncPeer> {
     return (StringBuffer('SyncPeersCompanion(')
           ..write('homeId: $homeId, ')
           ..write('peerId: $peerId, ')
+          ..write('endpoint: $endpoint, ')
+          ..write('transport: $transport, ')
+          ..write('enabled: $enabled, ')
           ..write('lastSequence: $lastSequence, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('rowid: $rowid')

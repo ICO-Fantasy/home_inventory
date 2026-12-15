@@ -11,7 +11,7 @@ class AppDatabase extends _$AppDatabase {
     : super(executor ?? driftDatabase(name: 'home_inventory'));
 
   @override
-  int get schemaVersion => 13;
+  int get schemaVersion => 14;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -93,6 +93,17 @@ class AppDatabase extends _$AppDatabase {
           await migrator.addColumn(syncChanges, syncChanges.sequence);
         }
         if (from < 13) await migrator.createTable(syncPeers);
+        if (from < 14) {
+          if (!await _hasColumn('sync_peers', 'endpoint')) {
+            await migrator.addColumn(syncPeers, syncPeers.endpoint);
+          }
+          if (!await _hasColumn('sync_peers', 'transport')) {
+            await migrator.addColumn(syncPeers, syncPeers.transport);
+          }
+          if (!await _hasColumn('sync_peers', 'enabled')) {
+            await migrator.addColumn(syncPeers, syncPeers.enabled);
+          }
+        }
       }
     },
     beforeOpen: (details) async {
@@ -162,7 +173,11 @@ class AppDatabase extends _$AppDatabase {
   }
 
   Future<bool> _hasSyncColumn(String name) async {
-    final rows = await customSelect('PRAGMA table_info(sync_changes)').get();
+    return _hasColumn('sync_changes', name);
+  }
+
+  Future<bool> _hasColumn(String table, String name) async {
+    final rows = await customSelect('PRAGMA table_info($table)').get();
     return rows.any((row) => row.read<String>('name') == name);
   }
 }

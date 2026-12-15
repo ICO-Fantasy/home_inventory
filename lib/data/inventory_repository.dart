@@ -182,6 +182,26 @@ class InventoryRepository {
     return rows.isEmpty ? 0 : rows.single.read<int>('last_sequence');
   }
 
+  Future<void> savePeer({
+    required String peerId,
+    String? endpoint,
+    String transport = 'http',
+    bool enabled = true,
+  }) async {
+    if (peerId.trim().isEmpty) throw ArgumentError.value(peerId, 'peerId');
+    if (transport != 'http' && transport != 'bluetooth') {
+      throw ArgumentError.value(transport, 'transport');
+    }
+    final now = _clock().toUtc().millisecondsSinceEpoch;
+    await database.customStatement(
+      'INSERT INTO sync_peers '
+      '(home_id, peer_id, endpoint, transport, enabled, updated_at) VALUES (?, ?, ?, ?, ?, ?) '
+      'ON CONFLICT(home_id, peer_id) DO UPDATE SET endpoint = excluded.endpoint, '
+      'transport = excluded.transport, enabled = excluded.enabled, updated_at = excluded.updated_at',
+      [homeId, peerId, endpoint, transport, enabled ? 1 : 0, now],
+    );
+  }
+
   Future<void> savePeerSequence(String peerId, int sequence) async {
     if (sequence < 0) throw ArgumentError.value(sequence, 'sequence');
     final now = _clock().toUtc().millisecondsSinceEpoch;
