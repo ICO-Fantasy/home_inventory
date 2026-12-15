@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart' hide isNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:home_inventory/data/local/app_database.dart';
+import 'package:home_inventory/data/local/app_database.dart' hide SyncChange;
 import 'package:home_inventory/data/inventory_repository.dart';
 import 'package:home_inventory/data/demo_inventory.dart';
 import 'package:home_inventory/features/catalog/domain/catalog_models.dart';
@@ -160,6 +160,33 @@ void main() {
       ),
       throwsStateError,
     );
+  });
+
+  test('sync batch rolls back when a later change is invalid', () async {
+    final batch = SyncBatch(
+      homeId: repository.homeId,
+      afterSequence: 0,
+      changes: const [
+        SyncChange(
+          entityType: 'item',
+          entityId: 'batch-item',
+          operation: 'upsert',
+          changedAt: 100,
+          sequence: 1,
+          payload: {'name': '批次物品'},
+        ),
+        SyncChange(
+          entityType: 'unknown',
+          entityId: 'invalid',
+          operation: 'upsert',
+          changedAt: 101,
+          sequence: 2,
+          payload: {'name': '无效'},
+        ),
+      ],
+    );
+    await expectLater(repository.applySyncBatch(batch), throwsArgumentError);
+    expect((await repository.load()).items, isEmpty);
   });
 
   test(

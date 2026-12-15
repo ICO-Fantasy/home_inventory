@@ -264,9 +264,11 @@ class InventoryRepository {
     if (batch.homeId != homeId) {
       throw StateError('同步家庭不匹配');
     }
-    for (final change in batch.changes) {
-      await applySyncChangeObject(change);
-    }
+    await database.transaction(() async {
+      for (final change in batch.changes) {
+        await applySyncChangeObject(change);
+      }
+    });
   }
 
   CatalogEntry _entry(
