@@ -11,7 +11,7 @@ class AppDatabase extends _$AppDatabase {
     : super(executor ?? driftDatabase(name: 'home_inventory'));
 
   @override
-  int get schemaVersion => 9;
+  int get schemaVersion => 10;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -79,6 +79,7 @@ class AppDatabase extends _$AppDatabase {
           }
         }
         if (from < 9) await migrator.createTable(inventoryMovements);
+        if (from < 10) await migrator.createTable(syncChanges);
       }
     },
     beforeOpen: (details) async {

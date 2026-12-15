@@ -312,7 +312,7 @@ void main() {
     final foreignKeys = await database
         .customSelect('PRAGMA foreign_keys')
         .getSingle();
-    expect(version.read<int>('user_version'), 9);
+    expect(version.read<int>('user_version'), 10);
     expect(foreignKeys.read<int>('foreign_keys'), 1);
   });
 

@@ -105,6 +105,17 @@ void main() {
     expect(rows[1].readNullable<String>('to_warehouse_id'), isNull);
   });
 
+  test('core writes append sync changes in transaction order', () async {
+    await repository.save(const CatalogEntry(name: '物品'), isItem: true);
+    final item = (await repository.load()).items.single;
+    await repository.delete(item.id!, isItem: true);
+    final changes = await repository.loadSyncChanges();
+    expect(changes, hasLength(2));
+    expect(changes[0].read<String>('operation'), 'upsert');
+    expect(changes[1].read<String>('operation'), 'delete');
+    expect(changes[0].read<String>('entity_id'), item.id);
+  });
+
   test(
     'rejects occupied warehouse deletion and invalid attributes without partial writes',
     () async {

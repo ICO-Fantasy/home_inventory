@@ -134,6 +134,12 @@ class InventoryRepository {
     return row.read<int>('count');
   }
 
+  Future<List<QueryRow>> loadSyncChanges({int? after}) => _select(
+    'SELECT * FROM sync_changes WHERE home_id = ? AND changed_at > ? '
+    'ORDER BY changed_at, id',
+    [homeId, '${after ?? 0}'],
+  );
+
   CatalogEntry _entry(
     QueryRow row, {
     List<QueryRow>? values,
@@ -666,6 +672,11 @@ class InventoryRepository {
     if (entry.images case final images?) {
       await _saveImages(id, images, isItem: isItem);
     }
+    await database.customStatement(
+      'INSERT INTO sync_changes '
+      '(id, home_id, entity_type, entity_id, operation, changed_at) VALUES (?, ?, ?, ?, ?, ?)',
+      [_uuid.v4(), homeId, isItem ? 'item' : 'warehouse', id, 'upsert', now],
+    );
     if (tag.isNotEmpty) await _purgeReusedUuid(tag);
   });
 
@@ -702,6 +713,11 @@ class InventoryRepository {
     await database.customStatement(
       'UPDATE $table SET nfc_tag_id = NULL, deleted_at = ?, updated_at = ? WHERE id = ? AND home_id = ?',
       [now, now, id, homeId],
+    );
+    await database.customStatement(
+      'INSERT INTO sync_changes '
+      '(id, home_id, entity_type, entity_id, operation, changed_at) VALUES (?, ?, ?, ?, ?, ?)',
+      [_uuid.v4(), homeId, isItem ? 'item' : 'warehouse', id, 'delete', now],
     );
   });
 
