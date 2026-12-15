@@ -174,6 +174,7 @@ void main() {
       endpoint: 'http://192.168.1.20:8080',
       transport: 'http',
     );
+    expect((await repository.loadPeers()).single.endpoint, 'http://192.168.1.20:8080');
     await expectLater(
       repository.savePeer(peerId: 'phone-2', transport: 'serial'),
       throwsArgumentError,

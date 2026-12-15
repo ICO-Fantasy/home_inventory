@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 
 import '../features/catalog/domain/catalog_models.dart';
 import 'sync/sync_change.dart';
+import 'sync/sync_peer.dart';
 import 'local/app_database.dart' hide RecycleEntry, SyncChange;
 
 class InventoryRepository {
@@ -200,6 +201,25 @@ class InventoryRepository {
       'transport = excluded.transport, enabled = excluded.enabled, updated_at = excluded.updated_at',
       [homeId, peerId, endpoint, transport, enabled ? 1 : 0, now],
     );
+  }
+
+  Future<List<SyncPeer>> loadPeers() async {
+    final rows = await _select(
+      'SELECT peer_id, endpoint, transport, enabled, last_sequence '
+      'FROM sync_peers WHERE home_id = ? ORDER BY peer_id',
+      [homeId],
+    );
+    return rows
+        .map(
+          (row) => SyncPeer(
+            id: row.read<String>('peer_id'),
+            endpoint: row.readNullable<String>('endpoint'),
+            transport: row.read<String>('transport'),
+            enabled: row.read<int>('enabled') == 1,
+            lastSequence: row.read<int>('last_sequence'),
+          ),
+        )
+        .toList();
   }
 
   Future<void> savePeerSequence(String peerId, int sequence) async {
