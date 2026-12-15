@@ -68,7 +68,7 @@ void main() {
     expect(find.text('出库数'), findsOneWidget);
     expect(find.text('在库数'), findsOneWidget);
     expect(find.text('入库数'), findsNothing);
-    expect(find.text('0'), findsOneWidget);
+    expect(find.text('0'), findsNWidgets(2));
 
     await selectMenu(tester, '设置');
     await tester.tap(find.text('家庭名称'));
@@ -107,7 +107,7 @@ void main() {
     expect(find.text('水杯'), findsOneWidget);
 
     await selectMenu(tester, '家');
-    expect(find.text('0'), findsOneWidget);
+    expect(find.text('0'), findsNWidgets(2));
     await selectMenu(tester, '仓库');
     await tester.tap(find.byTooltip('仓库操作'));
     await tester.pumpAndSettle();

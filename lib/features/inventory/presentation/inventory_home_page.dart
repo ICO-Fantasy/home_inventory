@@ -5,10 +5,12 @@ class InventoryHomePage extends StatelessWidget {
     super.key,
     required this.homeName,
     required this.inStock,
+    required this.outboundCount,
     this.onScan,
   });
   final String homeName;
   final int inStock;
+  final int outboundCount;
   final VoidCallback? onScan;
 
   @override
@@ -30,7 +32,7 @@ class InventoryHomePage extends StatelessWidget {
             icon: Icons.inventory_2_outlined,
             count: '$inStock',
           ),
-          const _MovementCard(label: '出库数', icon: Icons.north_east, count: '—'),
+          _MovementCard(label: '出库数', icon: Icons.north_east, count: '$outboundCount'),
         ],
       ),
       const SizedBox(height: 12),

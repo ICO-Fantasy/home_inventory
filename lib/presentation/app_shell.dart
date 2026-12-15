@@ -42,6 +42,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   bool _foreground = true;
   bool _binding = false;
   int _listenerVersion = 0;
+  int _outboundCount = 0;
   String _nfcStatus = 'NFC 正在准备';
 
   Future<void> _startListening() async {
@@ -272,11 +273,13 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   Future<void> _refresh() async {
     final version = ++_loadVersion;
     final data = await _repository.load();
+    final outboundCount = await _repository.countOutboundMovements();
     final filter = _validFilter(data);
     final ids = (await _repository.filterItems(filter)).toSet();
     if (!mounted || version != _loadVersion) return;
     setState(() {
       _data = data;
+      _outboundCount = outboundCount;
       _filter = filter;
       _visibleItems = data.items
           .where((entry) => ids.contains(entry.id))
@@ -706,6 +709,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
               inStock: data.items
                   .where((item) => item.warehouseId != null)
                   .length,
+              outboundCount: _outboundCount,
             ),
             CatalogPage(
               label: '仓库',

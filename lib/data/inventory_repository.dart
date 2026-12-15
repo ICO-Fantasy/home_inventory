@@ -125,6 +125,15 @@ class InventoryRepository {
     );
   }
 
+  Future<int> countOutboundMovements() async {
+    final row = await database.customSelect(
+      'SELECT COUNT(*) AS count FROM inventory_movements '
+      'WHERE home_id = ? AND to_warehouse_id IS NULL',
+      variables: [Variable(homeId)],
+    ).getSingle();
+    return row.read<int>('count');
+  }
+
   CatalogEntry _entry(
     QueryRow row, {
     List<QueryRow>? values,
