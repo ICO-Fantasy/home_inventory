@@ -212,6 +212,7 @@ void main() {
       SyncBatch(homeId: repository.homeId, afterSequence: 0, changes: const [change]),
     );
     expect(await repository.getPeerSequence('phone-2'), 8);
+    expect((await repository.exportSyncBatchForPeer('phone-2')).changes, isEmpty);
   });
 
   test(

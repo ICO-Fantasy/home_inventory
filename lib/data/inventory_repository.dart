@@ -169,6 +169,11 @@ class InventoryRepository {
         changes: await exportSyncChanges(after: afterSequence, limit: limit),
       );
 
+  Future<SyncBatch> exportSyncBatchForPeer(String peerId, {int limit = 100}) async {
+    final afterSequence = await getPeerSequence(peerId);
+    return exportSyncBatch(afterSequence: afterSequence, limit: limit);
+  }
+
   Future<int> getPeerSequence(String peerId) async {
     final rows = await _select(
       'SELECT last_sequence FROM sync_peers WHERE home_id = ? AND peer_id = ?',
