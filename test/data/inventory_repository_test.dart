@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:drift/drift.dart' hide isNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:home_inventory/data/local/app_database.dart';
@@ -79,6 +80,30 @@ void main() {
       expect(await repository.filterItems(const ItemFilter()), isEmpty);
     },
   );
+
+  test('warehouse changes append inventory movement history', () async {
+    await repository.save(const CatalogEntry(name: '储物柜'), isItem: false);
+    final warehouse = (await repository.load()).warehouses.single;
+    await repository.save(
+      CatalogEntry(name: '物品', warehouseId: warehouse.id),
+      isItem: true,
+    );
+    final item = (await repository.load()).items.single;
+    await repository.save(
+      CatalogEntry(id: item.id, name: item.name, warehouseId: null),
+      isItem: true,
+    );
+    final rows = await database.customSelect(
+      'SELECT from_warehouse_id, to_warehouse_id FROM inventory_movements '
+      'WHERE home_id = ? AND item_id = ? ORDER BY occurred_at, id',
+      variables: [Variable(repository.homeId), Variable(item.id!)],
+    ).get();
+    expect(rows, hasLength(2));
+    expect(rows[0].readNullable<String>('from_warehouse_id'), isNull);
+    expect(rows[0].read<String>('to_warehouse_id'), warehouse.id);
+    expect(rows[1].read<String>('from_warehouse_id'), warehouse.id);
+    expect(rows[1].readNullable<String>('to_warehouse_id'), isNull);
+  });
 
   test(
     'rejects occupied warehouse deletion and invalid attributes without partial writes',

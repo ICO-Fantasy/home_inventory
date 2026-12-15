@@ -2314,6 +2314,446 @@ class ItemsCompanion extends UpdateCompanion<Item> {
   }
 }
 
+class InventoryMovements extends Table
+    with TableInfo<InventoryMovements, InventoryMovement> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  InventoryMovements(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL PRIMARY KEY',
+  );
+  static const VerificationMeta _homeIdMeta = const VerificationMeta('homeId');
+  late final GeneratedColumn<String> homeId = GeneratedColumn<String>(
+    'home_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _itemIdMeta = const VerificationMeta('itemId');
+  late final GeneratedColumn<String> itemId = GeneratedColumn<String>(
+    'item_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _fromWarehouseIdMeta = const VerificationMeta(
+    'fromWarehouseId',
+  );
+  late final GeneratedColumn<String> fromWarehouseId = GeneratedColumn<String>(
+    'from_warehouse_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _toWarehouseIdMeta = const VerificationMeta(
+    'toWarehouseId',
+  );
+  late final GeneratedColumn<String> toWarehouseId = GeneratedColumn<String>(
+    'to_warehouse_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _occurredAtMeta = const VerificationMeta(
+    'occurredAt',
+  );
+  late final GeneratedColumn<int> occurredAt = GeneratedColumn<int>(
+    'occurred_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    homeId,
+    itemId,
+    fromWarehouseId,
+    toWarehouseId,
+    occurredAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'inventory_movements';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<InventoryMovement> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('home_id')) {
+      context.handle(
+        _homeIdMeta,
+        homeId.isAcceptableOrUnknown(data['home_id']!, _homeIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_homeIdMeta);
+    }
+    if (data.containsKey('item_id')) {
+      context.handle(
+        _itemIdMeta,
+        itemId.isAcceptableOrUnknown(data['item_id']!, _itemIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_itemIdMeta);
+    }
+    if (data.containsKey('from_warehouse_id')) {
+      context.handle(
+        _fromWarehouseIdMeta,
+        fromWarehouseId.isAcceptableOrUnknown(
+          data['from_warehouse_id']!,
+          _fromWarehouseIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('to_warehouse_id')) {
+      context.handle(
+        _toWarehouseIdMeta,
+        toWarehouseId.isAcceptableOrUnknown(
+          data['to_warehouse_id']!,
+          _toWarehouseIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('occurred_at')) {
+      context.handle(
+        _occurredAtMeta,
+        occurredAt.isAcceptableOrUnknown(data['occurred_at']!, _occurredAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_occurredAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  InventoryMovement map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return InventoryMovement(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      homeId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}home_id'],
+      )!,
+      itemId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}item_id'],
+      )!,
+      fromWarehouseId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}from_warehouse_id'],
+      ),
+      toWarehouseId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}to_warehouse_id'],
+      ),
+      occurredAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}occurred_at'],
+      )!,
+    );
+  }
+
+  @override
+  InventoryMovements createAlias(String alias) {
+    return InventoryMovements(attachedDatabase, alias);
+  }
+
+  @override
+  List<String> get customConstraints => const [
+    'FOREIGN KEY(home_id, item_id)REFERENCES items(home_id, id)',
+    'FOREIGN KEY(home_id, from_warehouse_id)REFERENCES warehouses(home_id, id)',
+    'FOREIGN KEY(home_id, to_warehouse_id)REFERENCES warehouses(home_id, id)',
+  ];
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class InventoryMovement extends DataClass
+    implements Insertable<InventoryMovement> {
+  final String id;
+  final String homeId;
+  final String itemId;
+  final String? fromWarehouseId;
+  final String? toWarehouseId;
+  final int occurredAt;
+  const InventoryMovement({
+    required this.id,
+    required this.homeId,
+    required this.itemId,
+    this.fromWarehouseId,
+    this.toWarehouseId,
+    required this.occurredAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['home_id'] = Variable<String>(homeId);
+    map['item_id'] = Variable<String>(itemId);
+    if (!nullToAbsent || fromWarehouseId != null) {
+      map['from_warehouse_id'] = Variable<String>(fromWarehouseId);
+    }
+    if (!nullToAbsent || toWarehouseId != null) {
+      map['to_warehouse_id'] = Variable<String>(toWarehouseId);
+    }
+    map['occurred_at'] = Variable<int>(occurredAt);
+    return map;
+  }
+
+  InventoryMovementsCompanion toCompanion(bool nullToAbsent) {
+    return InventoryMovementsCompanion(
+      id: Value(id),
+      homeId: Value(homeId),
+      itemId: Value(itemId),
+      fromWarehouseId: fromWarehouseId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(fromWarehouseId),
+      toWarehouseId: toWarehouseId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(toWarehouseId),
+      occurredAt: Value(occurredAt),
+    );
+  }
+
+  factory InventoryMovement.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return InventoryMovement(
+      id: serializer.fromJson<String>(json['id']),
+      homeId: serializer.fromJson<String>(json['home_id']),
+      itemId: serializer.fromJson<String>(json['item_id']),
+      fromWarehouseId: serializer.fromJson<String?>(json['from_warehouse_id']),
+      toWarehouseId: serializer.fromJson<String?>(json['to_warehouse_id']),
+      occurredAt: serializer.fromJson<int>(json['occurred_at']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'home_id': serializer.toJson<String>(homeId),
+      'item_id': serializer.toJson<String>(itemId),
+      'from_warehouse_id': serializer.toJson<String?>(fromWarehouseId),
+      'to_warehouse_id': serializer.toJson<String?>(toWarehouseId),
+      'occurred_at': serializer.toJson<int>(occurredAt),
+    };
+  }
+
+  InventoryMovement copyWith({
+    String? id,
+    String? homeId,
+    String? itemId,
+    Value<String?> fromWarehouseId = const Value.absent(),
+    Value<String?> toWarehouseId = const Value.absent(),
+    int? occurredAt,
+  }) => InventoryMovement(
+    id: id ?? this.id,
+    homeId: homeId ?? this.homeId,
+    itemId: itemId ?? this.itemId,
+    fromWarehouseId: fromWarehouseId.present
+        ? fromWarehouseId.value
+        : this.fromWarehouseId,
+    toWarehouseId: toWarehouseId.present
+        ? toWarehouseId.value
+        : this.toWarehouseId,
+    occurredAt: occurredAt ?? this.occurredAt,
+  );
+  InventoryMovement copyWithCompanion(InventoryMovementsCompanion data) {
+    return InventoryMovement(
+      id: data.id.present ? data.id.value : this.id,
+      homeId: data.homeId.present ? data.homeId.value : this.homeId,
+      itemId: data.itemId.present ? data.itemId.value : this.itemId,
+      fromWarehouseId: data.fromWarehouseId.present
+          ? data.fromWarehouseId.value
+          : this.fromWarehouseId,
+      toWarehouseId: data.toWarehouseId.present
+          ? data.toWarehouseId.value
+          : this.toWarehouseId,
+      occurredAt: data.occurredAt.present
+          ? data.occurredAt.value
+          : this.occurredAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('InventoryMovement(')
+          ..write('id: $id, ')
+          ..write('homeId: $homeId, ')
+          ..write('itemId: $itemId, ')
+          ..write('fromWarehouseId: $fromWarehouseId, ')
+          ..write('toWarehouseId: $toWarehouseId, ')
+          ..write('occurredAt: $occurredAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    homeId,
+    itemId,
+    fromWarehouseId,
+    toWarehouseId,
+    occurredAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is InventoryMovement &&
+          other.id == this.id &&
+          other.homeId == this.homeId &&
+          other.itemId == this.itemId &&
+          other.fromWarehouseId == this.fromWarehouseId &&
+          other.toWarehouseId == this.toWarehouseId &&
+          other.occurredAt == this.occurredAt);
+}
+
+class InventoryMovementsCompanion extends UpdateCompanion<InventoryMovement> {
+  final Value<String> id;
+  final Value<String> homeId;
+  final Value<String> itemId;
+  final Value<String?> fromWarehouseId;
+  final Value<String?> toWarehouseId;
+  final Value<int> occurredAt;
+  final Value<int> rowid;
+  const InventoryMovementsCompanion({
+    this.id = const Value.absent(),
+    this.homeId = const Value.absent(),
+    this.itemId = const Value.absent(),
+    this.fromWarehouseId = const Value.absent(),
+    this.toWarehouseId = const Value.absent(),
+    this.occurredAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  InventoryMovementsCompanion.insert({
+    required String id,
+    required String homeId,
+    required String itemId,
+    this.fromWarehouseId = const Value.absent(),
+    this.toWarehouseId = const Value.absent(),
+    required int occurredAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       homeId = Value(homeId),
+       itemId = Value(itemId),
+       occurredAt = Value(occurredAt);
+  static Insertable<InventoryMovement> custom({
+    Expression<String>? id,
+    Expression<String>? homeId,
+    Expression<String>? itemId,
+    Expression<String>? fromWarehouseId,
+    Expression<String>? toWarehouseId,
+    Expression<int>? occurredAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (homeId != null) 'home_id': homeId,
+      if (itemId != null) 'item_id': itemId,
+      if (fromWarehouseId != null) 'from_warehouse_id': fromWarehouseId,
+      if (toWarehouseId != null) 'to_warehouse_id': toWarehouseId,
+      if (occurredAt != null) 'occurred_at': occurredAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  InventoryMovementsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? homeId,
+    Value<String>? itemId,
+    Value<String?>? fromWarehouseId,
+    Value<String?>? toWarehouseId,
+    Value<int>? occurredAt,
+    Value<int>? rowid,
+  }) {
+    return InventoryMovementsCompanion(
+      id: id ?? this.id,
+      homeId: homeId ?? this.homeId,
+      itemId: itemId ?? this.itemId,
+      fromWarehouseId: fromWarehouseId ?? this.fromWarehouseId,
+      toWarehouseId: toWarehouseId ?? this.toWarehouseId,
+      occurredAt: occurredAt ?? this.occurredAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (homeId.present) {
+      map['home_id'] = Variable<String>(homeId.value);
+    }
+    if (itemId.present) {
+      map['item_id'] = Variable<String>(itemId.value);
+    }
+    if (fromWarehouseId.present) {
+      map['from_warehouse_id'] = Variable<String>(fromWarehouseId.value);
+    }
+    if (toWarehouseId.present) {
+      map['to_warehouse_id'] = Variable<String>(toWarehouseId.value);
+    }
+    if (occurredAt.present) {
+      map['occurred_at'] = Variable<int>(occurredAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('InventoryMovementsCompanion(')
+          ..write('id: $id, ')
+          ..write('homeId: $homeId, ')
+          ..write('itemId: $itemId, ')
+          ..write('fromWarehouseId: $fromWarehouseId, ')
+          ..write('toWarehouseId: $toWarehouseId, ')
+          ..write('occurredAt: $occurredAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class AttributeDefinitions extends Table
     with TableInfo<AttributeDefinitions, AttributeDefinition> {
   @override
@@ -4987,6 +5427,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final Categories categories = Categories(this);
   late final ItemTypes itemTypes = ItemTypes(this);
   late final Items items = Items(this);
+  late final InventoryMovements inventoryMovements = InventoryMovements(this);
   late final AttributeDefinitions attributeDefinitions = AttributeDefinitions(
     this,
   );
@@ -5019,6 +5460,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     categories,
     itemTypes,
     items,
+    inventoryMovements,
     attributeDefinitions,
     attributeOptions,
     typeAttributes,

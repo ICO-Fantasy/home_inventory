@@ -562,6 +562,16 @@ class InventoryRepository {
     final categoryId =
         entry.categoryId ??
         data.types.where((t) => t.id == entry.typeId).firstOrNull?.parentId;
+    String? previousWarehouseId;
+    if (isItem && entry.id != null) {
+      final previous = await _select(
+        'SELECT warehouse_id FROM items WHERE id = ? AND home_id = ? AND deleted_at IS NULL',
+        [entry.id!, homeId],
+      );
+      if (previous.isNotEmpty) {
+        previousWarehouseId = previous.single.readNullable<String>('warehouse_id');
+      }
+    }
     if (isItem) {
       if (categoryId != null &&
           !data.categories.any((c) => c.id == categoryId)) {
@@ -634,6 +644,14 @@ class InventoryRepository {
             [homeId, id, attribute.id, option.id],
           );
         }
+      }
+      if (previousWarehouseId != entry.warehouseId) {
+        await database.customStatement(
+          'INSERT INTO inventory_movements '
+          '(id, home_id, item_id, from_warehouse_id, to_warehouse_id, occurred_at) '
+          'VALUES (?, ?, ?, ?, ?, ?)',
+          [_uuid.v4(), homeId, id, previousWarehouseId, entry.warehouseId, now],
+        );
       }
     }
     if (entry.images case final images?) {

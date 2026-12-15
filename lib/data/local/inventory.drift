@@ -57,6 +57,18 @@ CREATE TABLE items (
   FOREIGN KEY (home_id, type_id) REFERENCES item_types (home_id, id)
 );
 
+CREATE TABLE inventory_movements (
+  id TEXT NOT NULL PRIMARY KEY,
+  home_id TEXT NOT NULL,
+  item_id TEXT NOT NULL,
+  from_warehouse_id TEXT,
+  to_warehouse_id TEXT,
+  occurred_at INTEGER NOT NULL,
+  FOREIGN KEY (home_id, item_id) REFERENCES items (home_id, id),
+  FOREIGN KEY (home_id, from_warehouse_id) REFERENCES warehouses (home_id, id),
+  FOREIGN KEY (home_id, to_warehouse_id) REFERENCES warehouses (home_id, id)
+);
+
 CREATE TABLE attribute_definitions (
   id TEXT NOT NULL PRIMARY KEY,
   home_id TEXT NOT NULL,
