@@ -182,6 +182,48 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> _scanWarehouseFirst() async {
+    if (_busy || _nfcFlow || _data == null) return;
+    setState(() => _nfcFlow = true);
+    try {
+      await _pauseListening();
+      if (!mounted || !_foreground) return;
+      final warehouseUuid = await scanNfcUuid(context, _nfc);
+      if (!mounted || warehouseUuid == null) return;
+      final warehouse = await _repository.findNfcTag(warehouseUuid);
+      if (!mounted || warehouse == null || warehouse.isItem) {
+        throw StateError('请先扫描已登记的仓库标签');
+      }
+      final itemUuid = await scanNfcUuid(context, _nfc);
+      if (!mounted || itemUuid == null) return;
+      final item = await _repository.findNfcTag(itemUuid);
+      if (!mounted || item == null || !item.isItem) {
+        throw StateError('请扫描已登记的物品标签');
+      }
+      await _editEntry(
+        true,
+        CatalogEntry(
+          id: item.entry.id,
+          name: item.entry.name,
+          tag: item.entry.tag,
+          typeId: item.entry.typeId,
+          categoryId: item.entry.categoryId,
+          warehouseId: warehouse.entry.id,
+          optionIds: item.entry.optionIds,
+          images: item.entry.images,
+          previewImage: item.entry.previewImage,
+        ),
+      );
+    } catch (error) {
+      _showNfcError(error);
+    } finally {
+      if (mounted) {
+        setState(() => _nfcFlow = false);
+        await _startListening();
+      }
+    }
+  }
+
   Future<void> _presentUuid(String uuid) async {
     await _refresh();
     final match = await _repository.findNfcTag(uuid);
@@ -710,6 +752,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                   .where((item) => item.warehouseId != null)
                   .length,
               outboundCount: _outboundCount,
+              onWarehouseFirstScan: _nfcFlow ? null : _scanWarehouseFirst,
             ),
             CatalogPage(
               label: '仓库',

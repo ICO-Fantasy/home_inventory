@@ -7,11 +7,13 @@ class InventoryHomePage extends StatelessWidget {
     required this.inStock,
     required this.outboundCount,
     this.onScan,
+    this.onWarehouseFirstScan,
   });
   final String homeName;
   final int inStock;
   final int outboundCount;
   final VoidCallback? onScan;
+  final VoidCallback? onWarehouseFirstScan;
 
   @override
   Widget build(BuildContext context) => ListView(
@@ -53,6 +55,14 @@ class InventoryHomePage extends StatelessWidget {
           onTap: onScan,
           title: Text('NFC 登记'),
           subtitle: Text('点击扫描标签，查看物品或初始化空标签。'),
+        ),
+      ),
+      Card(
+        child: ListTile(
+          leading: const Icon(Icons.warehouse_outlined),
+          onTap: onWarehouseFirstScan,
+          title: const Text('仓库优先登记'),
+          subtitle: const Text('先扫描仓库标签，再扫描物品标签完成入库。'),
         ),
       ),
     ],
