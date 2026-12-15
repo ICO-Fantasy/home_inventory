@@ -140,9 +140,16 @@ class InventoryRepository {
     if (limit <= 0 || limit > 1000) throw ArgumentError.value(limit, 'limit');
     return _select(
       'SELECT * FROM sync_changes WHERE home_id = ? AND changed_at > ? '
-      'ORDER BY changed_at, id LIMIT $limit',
+      'ORDER BY sequence, changed_at, id LIMIT $limit',
       [homeId, '$after'],
     );
+  }
+
+  Future<int> _nextSyncSequence() async {
+    final row = await database.customSelect(
+      'SELECT COALESCE(MAX(sequence), 0) + 1 AS next_sequence FROM sync_changes',
+    ).getSingle();
+    return row.read<int>('next_sequence');
   }
 
   CatalogEntry _entry(
@@ -677,10 +684,11 @@ class InventoryRepository {
     if (entry.images case final images?) {
       await _saveImages(id, images, isItem: isItem);
     }
+    final sequence = await _nextSyncSequence();
     await database.customStatement(
       'INSERT INTO sync_changes '
-      '(id, home_id, entity_type, entity_id, operation, changed_at, payload) '
-      'VALUES (?, ?, ?, ?, ?, ?, ?)',
+      '(id, home_id, entity_type, entity_id, operation, changed_at, payload, sequence) '
+      'VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
       [
         _uuid.v4(),
         homeId,
@@ -696,6 +704,7 @@ class InventoryRepository {
           if (isItem) 'typeId': entry.typeId,
           if (isItem) 'categoryId': categoryId,
         }),
+        sequence,
       ],
     );
     if (tag.isNotEmpty) await _purgeReusedUuid(tag);
@@ -737,8 +746,8 @@ class InventoryRepository {
     );
     await database.customStatement(
       'INSERT INTO sync_changes '
-      '(id, home_id, entity_type, entity_id, operation, changed_at, payload) '
-      'VALUES (?, ?, ?, ?, ?, ?, ?)',
+      '(id, home_id, entity_type, entity_id, operation, changed_at, payload, sequence) '
+      'VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
       [
         _uuid.v4(),
         homeId,
@@ -747,6 +756,7 @@ class InventoryRepository {
         'delete',
         now,
         jsonEncode({'id': id, 'deletedAt': now}),
+        await _nextSyncSequence(),
       ],
     );
   });

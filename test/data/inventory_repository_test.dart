@@ -113,6 +113,7 @@ void main() {
     final changes = await repository.loadSyncChanges();
     expect(changes, hasLength(2));
     expect(changes.map((row) => row.read<String>('operation')), containsAll(['upsert', 'delete']));
+    expect(changes.map((row) => row.readNullable<int>('sequence')).whereType<int>().toSet(), hasLength(2));
     final upsert = changes.singleWhere((row) => row.read<String>('operation') == 'upsert');
     final deleted = changes.singleWhere((row) => row.read<String>('operation') == 'delete');
     expect(upsert.read<String>('entity_id'), item.id);

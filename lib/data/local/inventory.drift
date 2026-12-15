@@ -76,7 +76,8 @@ CREATE TABLE sync_changes (
   entity_id TEXT NOT NULL,
   operation TEXT NOT NULL CHECK (operation IN ('upsert', 'delete')),
   changed_at INTEGER NOT NULL,
-  payload TEXT
+  payload TEXT,
+  sequence INTEGER UNIQUE
 );
 
 CREATE TABLE attribute_definitions (
