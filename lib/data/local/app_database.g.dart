@@ -2823,6 +2823,17 @@ class SyncChanges extends Table with TableInfo<SyncChanges, SyncChange> {
     requiredDuringInsert: true,
     $customConstraints: 'NOT NULL',
   );
+  static const VerificationMeta _payloadMeta = const VerificationMeta(
+    'payload',
+  );
+  late final GeneratedColumn<String> payload = GeneratedColumn<String>(
+    'payload',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -2831,6 +2842,7 @@ class SyncChanges extends Table with TableInfo<SyncChanges, SyncChange> {
     entityId,
     operation,
     changedAt,
+    payload,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -2889,6 +2901,12 @@ class SyncChanges extends Table with TableInfo<SyncChanges, SyncChange> {
     } else if (isInserting) {
       context.missing(_changedAtMeta);
     }
+    if (data.containsKey('payload')) {
+      context.handle(
+        _payloadMeta,
+        payload.isAcceptableOrUnknown(data['payload']!, _payloadMeta),
+      );
+    }
     return context;
   }
 
@@ -2922,6 +2940,10 @@ class SyncChanges extends Table with TableInfo<SyncChanges, SyncChange> {
         DriftSqlType.int,
         data['${effectivePrefix}changed_at'],
       )!,
+      payload: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}payload'],
+      ),
     );
   }
 
@@ -2941,6 +2963,7 @@ class SyncChange extends DataClass implements Insertable<SyncChange> {
   final String entityId;
   final String operation;
   final int changedAt;
+  final String? payload;
   const SyncChange({
     required this.id,
     required this.homeId,
@@ -2948,6 +2971,7 @@ class SyncChange extends DataClass implements Insertable<SyncChange> {
     required this.entityId,
     required this.operation,
     required this.changedAt,
+    this.payload,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -2958,6 +2982,9 @@ class SyncChange extends DataClass implements Insertable<SyncChange> {
     map['entity_id'] = Variable<String>(entityId);
     map['operation'] = Variable<String>(operation);
     map['changed_at'] = Variable<int>(changedAt);
+    if (!nullToAbsent || payload != null) {
+      map['payload'] = Variable<String>(payload);
+    }
     return map;
   }
 
@@ -2969,6 +2996,9 @@ class SyncChange extends DataClass implements Insertable<SyncChange> {
       entityId: Value(entityId),
       operation: Value(operation),
       changedAt: Value(changedAt),
+      payload: payload == null && nullToAbsent
+          ? const Value.absent()
+          : Value(payload),
     );
   }
 
@@ -2984,6 +3014,7 @@ class SyncChange extends DataClass implements Insertable<SyncChange> {
       entityId: serializer.fromJson<String>(json['entity_id']),
       operation: serializer.fromJson<String>(json['operation']),
       changedAt: serializer.fromJson<int>(json['changed_at']),
+      payload: serializer.fromJson<String?>(json['payload']),
     );
   }
   @override
@@ -2996,6 +3027,7 @@ class SyncChange extends DataClass implements Insertable<SyncChange> {
       'entity_id': serializer.toJson<String>(entityId),
       'operation': serializer.toJson<String>(operation),
       'changed_at': serializer.toJson<int>(changedAt),
+      'payload': serializer.toJson<String?>(payload),
     };
   }
 
@@ -3006,6 +3038,7 @@ class SyncChange extends DataClass implements Insertable<SyncChange> {
     String? entityId,
     String? operation,
     int? changedAt,
+    Value<String?> payload = const Value.absent(),
   }) => SyncChange(
     id: id ?? this.id,
     homeId: homeId ?? this.homeId,
@@ -3013,6 +3046,7 @@ class SyncChange extends DataClass implements Insertable<SyncChange> {
     entityId: entityId ?? this.entityId,
     operation: operation ?? this.operation,
     changedAt: changedAt ?? this.changedAt,
+    payload: payload.present ? payload.value : this.payload,
   );
   SyncChange copyWithCompanion(SyncChangesCompanion data) {
     return SyncChange(
@@ -3024,6 +3058,7 @@ class SyncChange extends DataClass implements Insertable<SyncChange> {
       entityId: data.entityId.present ? data.entityId.value : this.entityId,
       operation: data.operation.present ? data.operation.value : this.operation,
       changedAt: data.changedAt.present ? data.changedAt.value : this.changedAt,
+      payload: data.payload.present ? data.payload.value : this.payload,
     );
   }
 
@@ -3035,14 +3070,22 @@ class SyncChange extends DataClass implements Insertable<SyncChange> {
           ..write('entityType: $entityType, ')
           ..write('entityId: $entityId, ')
           ..write('operation: $operation, ')
-          ..write('changedAt: $changedAt')
+          ..write('changedAt: $changedAt, ')
+          ..write('payload: $payload')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, homeId, entityType, entityId, operation, changedAt);
+  int get hashCode => Object.hash(
+    id,
+    homeId,
+    entityType,
+    entityId,
+    operation,
+    changedAt,
+    payload,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -3052,7 +3095,8 @@ class SyncChange extends DataClass implements Insertable<SyncChange> {
           other.entityType == this.entityType &&
           other.entityId == this.entityId &&
           other.operation == this.operation &&
-          other.changedAt == this.changedAt);
+          other.changedAt == this.changedAt &&
+          other.payload == this.payload);
 }
 
 class SyncChangesCompanion extends UpdateCompanion<SyncChange> {
@@ -3062,6 +3106,7 @@ class SyncChangesCompanion extends UpdateCompanion<SyncChange> {
   final Value<String> entityId;
   final Value<String> operation;
   final Value<int> changedAt;
+  final Value<String?> payload;
   final Value<int> rowid;
   const SyncChangesCompanion({
     this.id = const Value.absent(),
@@ -3070,6 +3115,7 @@ class SyncChangesCompanion extends UpdateCompanion<SyncChange> {
     this.entityId = const Value.absent(),
     this.operation = const Value.absent(),
     this.changedAt = const Value.absent(),
+    this.payload = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   SyncChangesCompanion.insert({
@@ -3079,6 +3125,7 @@ class SyncChangesCompanion extends UpdateCompanion<SyncChange> {
     required String entityId,
     required String operation,
     required int changedAt,
+    this.payload = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        homeId = Value(homeId),
@@ -3093,6 +3140,7 @@ class SyncChangesCompanion extends UpdateCompanion<SyncChange> {
     Expression<String>? entityId,
     Expression<String>? operation,
     Expression<int>? changedAt,
+    Expression<String>? payload,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -3102,6 +3150,7 @@ class SyncChangesCompanion extends UpdateCompanion<SyncChange> {
       if (entityId != null) 'entity_id': entityId,
       if (operation != null) 'operation': operation,
       if (changedAt != null) 'changed_at': changedAt,
+      if (payload != null) 'payload': payload,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -3113,6 +3162,7 @@ class SyncChangesCompanion extends UpdateCompanion<SyncChange> {
     Value<String>? entityId,
     Value<String>? operation,
     Value<int>? changedAt,
+    Value<String?>? payload,
     Value<int>? rowid,
   }) {
     return SyncChangesCompanion(
@@ -3122,6 +3172,7 @@ class SyncChangesCompanion extends UpdateCompanion<SyncChange> {
       entityId: entityId ?? this.entityId,
       operation: operation ?? this.operation,
       changedAt: changedAt ?? this.changedAt,
+      payload: payload ?? this.payload,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -3147,6 +3198,9 @@ class SyncChangesCompanion extends UpdateCompanion<SyncChange> {
     if (changedAt.present) {
       map['changed_at'] = Variable<int>(changedAt.value);
     }
+    if (payload.present) {
+      map['payload'] = Variable<String>(payload.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -3162,6 +3216,7 @@ class SyncChangesCompanion extends UpdateCompanion<SyncChange> {
           ..write('entityId: $entityId, ')
           ..write('operation: $operation, ')
           ..write('changedAt: $changedAt, ')
+          ..write('payload: $payload, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();

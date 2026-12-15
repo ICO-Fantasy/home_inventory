@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
@@ -678,8 +679,24 @@ class InventoryRepository {
     }
     await database.customStatement(
       'INSERT INTO sync_changes '
-      '(id, home_id, entity_type, entity_id, operation, changed_at) VALUES (?, ?, ?, ?, ?, ?)',
-      [_uuid.v4(), homeId, isItem ? 'item' : 'warehouse', id, 'upsert', now],
+      '(id, home_id, entity_type, entity_id, operation, changed_at, payload) '
+      'VALUES (?, ?, ?, ?, ?, ?, ?)',
+      [
+        _uuid.v4(),
+        homeId,
+        isItem ? 'item' : 'warehouse',
+        id,
+        'upsert',
+        now,
+        jsonEncode({
+          'id': id,
+          'name': entry.name.trim(),
+          'nfcTagId': tag.isEmpty ? null : tag,
+          if (isItem) 'warehouseId': entry.warehouseId,
+          if (isItem) 'typeId': entry.typeId,
+          if (isItem) 'categoryId': categoryId,
+        }),
+      ],
     );
     if (tag.isNotEmpty) await _purgeReusedUuid(tag);
   });
@@ -720,8 +737,17 @@ class InventoryRepository {
     );
     await database.customStatement(
       'INSERT INTO sync_changes '
-      '(id, home_id, entity_type, entity_id, operation, changed_at) VALUES (?, ?, ?, ?, ?, ?)',
-      [_uuid.v4(), homeId, isItem ? 'item' : 'warehouse', id, 'delete', now],
+      '(id, home_id, entity_type, entity_id, operation, changed_at, payload) '
+      'VALUES (?, ?, ?, ?, ?, ?, ?)',
+      [
+        _uuid.v4(),
+        homeId,
+        isItem ? 'item' : 'warehouse',
+        id,
+        'delete',
+        now,
+        jsonEncode({'id': id, 'deletedAt': now}),
+      ],
     );
   });
 

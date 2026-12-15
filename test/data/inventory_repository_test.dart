@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:convert';
 import 'package:drift/drift.dart' hide isNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -111,9 +112,13 @@ void main() {
     await repository.delete(item.id!, isItem: true);
     final changes = await repository.loadSyncChanges();
     expect(changes, hasLength(2));
-    expect(changes[0].read<String>('operation'), 'upsert');
-    expect(changes[1].read<String>('operation'), 'delete');
-    expect(changes[0].read<String>('entity_id'), item.id);
+    expect(changes.map((row) => row.read<String>('operation')), containsAll(['upsert', 'delete']));
+    final upsert = changes.singleWhere((row) => row.read<String>('operation') == 'upsert');
+    final deleted = changes.singleWhere((row) => row.read<String>('operation') == 'delete');
+    expect(upsert.read<String>('entity_id'), item.id);
+    final payload = jsonDecode(upsert.read<String>('payload')) as Map<String, dynamic>;
+    expect(payload['name'], '物品');
+    expect(jsonDecode(deleted.read<String>('payload'))['deletedAt'], isA<int>());
     expect(await repository.loadSyncChanges(limit: 1), hasLength(1));
     expect(() => repository.loadSyncChanges(limit: 0), throwsArgumentError);
   });
