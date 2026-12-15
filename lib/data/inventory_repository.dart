@@ -162,6 +162,13 @@ class InventoryRepository {
         .toList();
   }
 
+  Future<SyncBatch> exportSyncBatch({int after = 0, int limit = 100}) async =>
+      SyncBatch(
+        homeId: homeId,
+        afterSequence: after,
+        changes: await exportSyncChanges(after: after, limit: limit),
+      );
+
   Future<int> _nextSyncSequence() async {
     final row = await database.customSelect(
       'SELECT COALESCE(MAX(sequence), 0) + 1 AS next_sequence FROM sync_changes',
@@ -252,6 +259,15 @@ class InventoryRepository {
     changedAt: change.changedAt,
     payload: change.payload,
   );
+
+  Future<void> applySyncBatch(SyncBatch batch) async {
+    if (batch.homeId != homeId) {
+      throw StateError('同步家庭不匹配');
+    }
+    for (final change in batch.changes) {
+      await applySyncChangeObject(change);
+    }
+  }
 
   CatalogEntry _entry(
     QueryRow row, {

@@ -7,6 +7,7 @@ import 'package:home_inventory/data/local/app_database.dart';
 import 'package:home_inventory/data/inventory_repository.dart';
 import 'package:home_inventory/data/demo_inventory.dart';
 import 'package:home_inventory/features/catalog/domain/catalog_models.dart';
+import 'package:home_inventory/data/sync/sync_change.dart';
 
 void main() {
   late AppDatabase database;
@@ -149,6 +150,15 @@ void main() {
     final changes = await repository.exportSyncChanges();
     expect(changes.single.entityType, 'item');
     expect(changes.single.payload['name'], '可导出物品');
+    final batch = await repository.exportSyncBatch();
+    expect(batch.homeId, repository.homeId);
+    expect(batch.changes, hasLength(1));
+    await expectLater(
+      repository.applySyncBatch(
+        SyncBatch(homeId: 'other-home', afterSequence: 0, changes: batch.changes),
+      ),
+      throwsStateError,
+    );
   });
 
   test(
