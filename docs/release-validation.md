@@ -3,7 +3,7 @@
 ## 当前结果
 
 - `flutter analyze` 通过。
-- `flutter test` 通过，当前共 90 项测试。
+- `flutter test` 通过，当前共 95 项测试。
 - `flutter build apk --debug` 已成功生成 `build/app/outputs/flutter-apk/app-debug.apk`。
 - `flutter build apk --release` 多次停留在 Gradle `assembleRelease`，未出现项目编译错误，已停止无输出进程。
 

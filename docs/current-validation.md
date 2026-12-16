@@ -5,7 +5,7 @@
 已验证：
 
 - `flutter analyze` 通过。
-- `flutter test` 通过，当前共 90 项测试。
+- `flutter test` 通过，当前共 95 项测试。
 - `flutter build apk --debug` 成功生成 Debug APK。
 - SQLite 数据库已升级到版本 14，历史迁移测试通过。
 - 本地库存、NFC 流程、出入库流水和回收站功能已覆盖自动化测试。
