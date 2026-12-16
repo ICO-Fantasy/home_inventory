@@ -21,6 +21,9 @@ void main() {
           ..headers.contentType = ContentType.json
           ..write(const SyncBatch(homeId: 'home', afterSequence: 0, changes: []).encode());
       }
+      if (request.uri.path == '/push') {
+        received = jsonDecode(await utf8.decoder.bind(request).join()) as Map<String, dynamic>;
+      }
       request.response.close();
     });
     final transport = HttpSyncTransport(
@@ -34,5 +37,7 @@ void main() {
     final result = await transport.pull(homeId: 'home', afterSequence: 4, limit: 2);
     expect(result.homeId, 'home');
     expect(received['afterSequence'], 4);
+    await transport.push(const SyncBatch(homeId: 'home', afterSequence: 4, changes: []));
+    expect(received['homeId'], 'home');
   });
 }
