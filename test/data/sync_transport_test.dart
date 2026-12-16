@@ -40,4 +40,26 @@ void main() {
     await transport.push(const SyncBatch(homeId: 'home', afterSequence: 4, changes: []));
     expect(received['homeId'], 'home');
   });
+
+  test('HTTP transport rejects non-success responses', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    server.listen((request) {
+      request.response
+        ..statusCode = HttpStatus.conflict
+        ..write('conflict');
+      request.response.close();
+    });
+    final transport = HttpSyncTransport(
+      pullEndpoint: Uri.parse('http://127.0.0.1:${server.port}/pull'),
+      pushEndpoint: Uri.parse('http://127.0.0.1:${server.port}/push'),
+    );
+    addTearDown(() async {
+      transport.close();
+      await server.close(force: true);
+    });
+    await expectLater(
+      transport.pull(homeId: 'home', afterSequence: 0),
+      throwsA(isA<HttpException>()),
+    );
+  });
 }
