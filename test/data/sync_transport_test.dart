@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -60,6 +61,27 @@ void main() {
     await expectLater(
       transport.pull(homeId: 'home', afterSequence: 0),
       throwsA(isA<HttpException>()),
+    );
+  });
+
+  test('HTTP transport enforces request timeout', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    server.listen((request) async {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      await request.response.close();
+    });
+    final transport = HttpSyncTransport(
+      pullEndpoint: Uri.parse('http://127.0.0.1:${server.port}/pull'),
+      pushEndpoint: Uri.parse('http://127.0.0.1:${server.port}/push'),
+      requestTimeout: const Duration(milliseconds: 10),
+    );
+    addTearDown(() async {
+      transport.close();
+      await server.close(force: true);
+    });
+    await expectLater(
+      transport.pull(homeId: 'home', afterSequence: 0),
+      throwsA(isA<TimeoutException>()),
     );
   });
 }
