@@ -13,7 +13,9 @@ class _FakeTransport implements SyncTransport {
   SyncBatch incoming = const SyncBatch(homeId: 'home', afterSequence: 0, changes: []);
   @override
   Future<SyncBatch> pull({required String homeId, required int afterSequence, int limit = 100}) async =>
-      incoming;
+      incoming.homeId == 'home'
+          ? SyncBatch(homeId: homeId, afterSequence: incoming.afterSequence, changes: incoming.changes)
+          : incoming;
 
   @override
   Future<void> push(SyncBatch batch) async => pushed = batch;
